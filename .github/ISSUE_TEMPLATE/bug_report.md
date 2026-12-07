@@ -3,6 +3,7 @@ name: 버그 리포트
 about: 문제가 발생했을 때 사용해주세요
 title: "[BUG] "
 labels: bug
+type: Bug
 assignees: ''
 ---
 
