@@ -46,6 +46,24 @@ class DatabaseCleanerTest {
         }
     }
 
+    @Test
+    fun `남길 테이블을 넘겨도 Flyway 이력 테이블은 남긴다`() {
+        dataSource.connection.use { connection ->
+            connection.execute("CREATE TABLE lookup (id BIGINT PRIMARY KEY)")
+            connection.execute("CREATE TABLE flyway_schema_history (installed_rank INT PRIMARY KEY)")
+            connection.execute("INSERT INTO lookup VALUES (1)")
+            connection.execute("INSERT INTO flyway_schema_history VALUES (1)")
+        }
+
+        DatabaseCleaner(dataSource, excludedTables = setOf("lookup")).clean()
+
+        dataSource.connection.use { connection ->
+            assertEquals(1, connection.count("lookup"))
+            assertEquals(1, connection.count("flyway_schema_history"))
+            connection.execute("DROP TABLE lookup, flyway_schema_history")
+        }
+    }
+
     private fun Connection.execute(sql: String) {
         createStatement().use { it.execute(sql) }
     }

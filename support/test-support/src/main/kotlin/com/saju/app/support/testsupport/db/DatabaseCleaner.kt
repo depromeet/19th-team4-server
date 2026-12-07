@@ -13,11 +13,15 @@ import javax.sql.DataSource
  * ```
  *
  * 테이블 목록은 `information_schema`에서 읽으므로 테이블 이름을 몰라도 된다.
+ *
+ * @param excludedTables Flyway 이력 테이블 말고 더 남길 테이블. Flyway 이력 테이블은 항상 남긴다.
  */
 class DatabaseCleaner(
     private val dataSource: DataSource,
-    private val excludedTables: Set<String> = setOf(FLYWAY_HISTORY_TABLE),
+    excludedTables: Set<String> = emptySet(),
 ) {
+    private val excludedTables: Set<String> = excludedTables + FLYWAY_HISTORY_TABLE
+
     fun clean() {
         dataSource.connection.use { connection ->
             val tables = connection.prepareStatement(TABLES_QUERY).use { statement ->
