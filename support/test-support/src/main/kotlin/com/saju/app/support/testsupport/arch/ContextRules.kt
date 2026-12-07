@@ -1,6 +1,8 @@
 package com.saju.app.support.testsupport.arch
 
 import com.tngtech.archunit.core.domain.JavaClasses
+import com.tngtech.archunit.lang.ArchRule
+import com.tngtech.archunit.lang.CompositeArchRule
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 
 /**
@@ -16,6 +18,8 @@ object ContextRules {
     /**
      * C1. 컨텍스트는 허용 목록에 있는 컨텍스트에만 의존한다.
      *
+     * 컨텍스트별 규칙을 모아 한 번에 검사하고, 모든 컨텍스트의 위반을 함께 보고한다.
+     *
      * @param allowed 컨텍스트 이름 → 의존해도 되는 컨텍스트 이름
      */
     fun check(
@@ -23,16 +27,18 @@ object ContextRules {
         allowed: Map<String, Set<String>>,
         basePackage: String = DEFAULT_BASE_PACKAGE,
     ) {
-        allowed.forEach { (context, deps) ->
+        val rules: List<ArchRule> = allowed.mapNotNull { (context, deps) ->
             val forbidden = (allowed.keys - deps - context).map { "$basePackage.*.$it.." }
-            if (forbidden.isEmpty()) return@forEach
+            if (forbidden.isEmpty()) return@mapNotNull null
 
             noClasses().that().resideInAPackage("$basePackage.*.$context..")
                 .should().dependOnClassesThat().resideInAnyPackage(*forbidden.toTypedArray())
                 .because("$context 컨텍스트는 ${deps.ifEmpty { setOf("없음") }.joinToString()}에만 의존할 수 있다")
                 .allowEmptyShould(true)
-                .check(classes)
         }
+        if (rules.isEmpty()) return
+
+        CompositeArchRule.of(rules).check(classes)
     }
 
     /**

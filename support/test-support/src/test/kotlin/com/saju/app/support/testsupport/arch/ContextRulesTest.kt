@@ -23,6 +23,22 @@ class ContextRulesTest {
     }
 
     @Test
+    fun `C1 여러 컨텍스트가 위반하면 모든 위반을 한 번에 보고한다`() {
+        val allowed = mapOf("member" to setOf<String>(), "wish" to setOf())
+
+        val error = assertFailsWith<AssertionError> { ContextRules.check(classes, allowed) }
+        val message = error.message.orEmpty()
+
+        assertContains(message, "MemberWishReader")
+        assertContains(message, "WishOwnerReader")
+    }
+
+    @Test
+    fun `허용 목록이 비어 있으면 검사하지 않는다`() {
+        ContextRules.check(classes, mapOf())
+    }
+
+    @Test
     fun `순환 없는 허용 목록은 통과한다`() {
         ContextRules.checkAllowedList(
             mapOf(
