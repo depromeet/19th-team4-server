@@ -1,0 +1,40 @@
+feature:
+  - head-branch: ['^feat(ure)?/']
+bug:
+  - head-branch: ['^fix/']
+refactor:
+  - head-branch: ['^refactor/']
+docs:
+  - head-branch: ['^docs/']
+test:
+  - head-branch: ['^test/']
+chore:
+  - head-branch: ['^chore/']
+
+area/public-api:
+  - changed-files:
+      - any-glob-to-any-file: 'apps/public-api/**'
+area/domain:
+  - changed-files:
+      - any-glob-to-any-file: 'core/domain/**'
+area/business:
+  - changed-files:
+      - any-glob-to-any-file: 'core/business/**'
+area/infra:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'infra/**'
+          - 'client/**'
+area/support:
+  - changed-files:
+      - any-glob-to-any-file: 'support/**'
+area/build:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'build-logic/**'
+          - 'gradle/**'
+          - '*.gradle.kts'
+          - 'gradle.properties'
+          - 'gradlew'
+          - 'gradlew.bat'
+          - '.github/**'
