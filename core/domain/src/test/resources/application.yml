@@ -1,0 +1,6 @@
+# 운영과 같은 JPA 설정(ddl-auto: validate 등)으로 테스트한다.
+# 접속 정보는 MySqlTestContainer의 @ServiceConnection이 넘긴다.
+spring:
+  config:
+    import:
+      - classpath:domain.yml

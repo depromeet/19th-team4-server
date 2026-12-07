@@ -12,5 +12,8 @@ dependencies {
     implementation(project(":support:web"))
     implementation(project(":support:logging"))
     implementation(project(":support:monitoring"))
+
     testImplementation(project(":support:test-support"))
+    testImplementation(testFixtures(project(":core:domain")))
+    testImplementation(libs.spring.boot.starter.webmvc.test)
 }

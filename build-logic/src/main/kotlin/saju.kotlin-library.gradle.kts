@@ -36,6 +36,13 @@ dependencies {
     testRuntimeOnly(lib("junit-platform-launcher"))
 }
 
+// testFixtures 소스셋에도 Spring Boot BOM을 적용한다
+plugins.withId("java-test-fixtures") {
+    dependencies {
+        "testFixturesImplementation"(platform(lib("spring-boot-bom")))
+    }
+}
+
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
 }
