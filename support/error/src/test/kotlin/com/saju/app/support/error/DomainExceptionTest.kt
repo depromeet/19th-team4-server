@@ -19,10 +19,10 @@ class DomainExceptionTest {
     fun `넘긴 메시지와 원인 예외를 그대로 담는다`() {
         val cause = IllegalStateException("외부 호출 실패")
 
-        val exception = DomainException(CommonErrorCode.INTERNAL_ERROR, "userId=42", cause)
+        val exception = DomainException(CommonErrorCode.INTERNAL_ERROR, "memberId=42", cause)
 
         assertSame(CommonErrorCode.INTERNAL_ERROR, exception.errorCode)
-        assertEquals("userId=42", exception.message)
+        assertEquals("memberId=42", exception.message)
         assertSame(cause, exception.cause)
     }
 
@@ -38,8 +38,8 @@ class DomainExceptionTest {
 
     @Test
     fun `문자열로 바꾸면 에러 코드를 함께 담는다`() {
-        val exception = DomainException(CommonErrorCode.NOT_FOUND, "userId=42")
+        val exception = DomainException(CommonErrorCode.NOT_FOUND, "memberId=42")
 
-        assertEquals("${DomainException::class.java.name}: [NOT_FOUND] userId=42", exception.toString())
+        assertEquals("${DomainException::class.java.name}: [NOT_FOUND] memberId=42", exception.toString())
     }
 }
