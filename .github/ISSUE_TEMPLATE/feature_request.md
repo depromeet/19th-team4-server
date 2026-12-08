@@ -2,7 +2,8 @@
 name: 기능 개발
 about: 새로운 기능을 제안하거나 개발 작업을 등록할 때 사용해주세요
 title: "[FEAT] "
-labels: enhancement
+labels: feature
+type: Feature
 assignees: ''
 ---
 
