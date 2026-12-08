@@ -1,16 +1,3 @@
-feature:
-  - head-branch: ['^feat(ure)?/']
-bug:
-  - head-branch: ['^fix/']
-refactor:
-  - head-branch: ['^refactor/']
-docs:
-  - head-branch: ['^docs/']
-test:
-  - head-branch: ['^test/']
-chore:
-  - head-branch: ['^chore/']
-
 area/public-api:
   - changed-files:
       - any-glob-to-any-file: 'apps/public-api/**'
