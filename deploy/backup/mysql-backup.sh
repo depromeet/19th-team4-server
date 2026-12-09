@@ -3,6 +3,8 @@
 #   deploy/backup/mysql-backup.sh
 #
 # 매일 04:00(KST)에 실행하도록 cron에 등록한다 (crontab -e). 03:00 Lightsail 자동 스냅샷과 겹치지 않게 한다.
+# cron은 호스트 시간대를 따르므로 서버 시간대를 먼저 Asia/Seoul로 맞춘다.
+#   sudo timedatectl set-timezone Asia/Seoul
 #   0 4 * * * /srv/moun/deploy/backup/mysql-backup.sh >> /var/log/moun/backup.log 2>&1
 # 로그 폴더는 처음 한 번 만든다.
 #   sudo install -d -o ubuntu -g ubuntu /var/log/moun
