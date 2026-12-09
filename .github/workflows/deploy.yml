@@ -14,7 +14,7 @@ on:
 
 # 배포가 겹치지 않게 한 번에 하나만 돌린다. 진행 중인 배포는 취소하지 않는다.
 concurrency:
-  group: deploy-production
+  group: deploy-dev
   cancel-in-progress: false
 
 permissions:
@@ -65,8 +65,8 @@ jobs:
     if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Secrets는 production Environment에만 있고, main 브랜치에서만 쓸 수 있다
-    environment: production
+    # Secrets는 dev Environment에만 있고, main 브랜치에서만 쓸 수 있다
+    environment: dev
     permissions:
       contents: read
       packages: read
