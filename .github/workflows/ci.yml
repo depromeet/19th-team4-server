@@ -1,0 +1,38 @@
+name: ci
+
+# PR마다 전체 빌드와 테스트(Testcontainers 포함)를 돌린다
+on:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  # 같은 PR에 새 push가 오면 이전 실행은 결과가 의미 없으므로 취소한다
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # build-logic의 JVM 툴체인(gradle/libs.versions.toml의 java)과 맞춘다
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      # Gradle 캐시와 wrapper 검증을 맡긴다
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # GitHub 러너에는 Docker가 있어서 Testcontainers 테스트도 그대로 돈다
+      - name: Build and test
+        run: ./gradlew build
