@@ -17,16 +17,23 @@ set -euo pipefail
 export PATH="/usr/local/bin:/usr/bin:/bin:$PATH"
 
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ENV_FILE="$DEPLOY_DIR/.env"
 
 log() {
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"
 }
 
-# .env 전체를 source하지 않는다. 비밀번호에 특수문자가 있어도 깨지지 않도록 버킷 이름만 읽는다.
-BACKUP_BUCKET="$(grep -E '^BACKUP_BUCKET=' "$ENV_FILE" | tail -n 1 | cut -d= -f2-)"
-if [[ -z "$BACKUP_BUCKET" ]]; then
-    log "실패: $ENV_FILE에 BACKUP_BUCKET이 없습니다"
+# .env를 셸로 실행(source)하지 않고 Compose가 해석한 값을 쓴다.
+# 그래서 따옴표, 공백, 인라인 주석을 Compose와 같은 규칙으로 처리한다.
+if ! COMPOSE_ENV="$(docker compose --project-directory "$DEPLOY_DIR" config --environment)"; then
+    log "실패: $DEPLOY_DIR/.env를 읽지 못했습니다"
+    exit 1
+fi
+BACKUP_BUCKET="$(sed -n 's/^BACKUP_BUCKET=//p' <<<"$COMPOSE_ENV" | tail -n 1)"
+unset COMPOSE_ENV
+
+# 덤프 전에 S3 버킷 이름 형식(소문자, 숫자, 점, 하이픈, 3~63자)인지 확인한다
+if [[ ! "$BACKUP_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]; then
+    log "실패: BACKUP_BUCKET이 비어 있거나 S3 버킷 이름 형식이 아닙니다"
     exit 1
 fi
 
