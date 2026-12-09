@@ -1,5 +1,5 @@
 plugins {
-    id("saju.spring-boot-app")
+    id("moun.spring-boot-app")
 }
 
 dependencies {

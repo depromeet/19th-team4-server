@@ -1,7 +1,7 @@
 // 테스트에서만 쓴다. 각 모듈은 testImplementation으로 의존한다.
 // 비즈니스를 모르는 기술 공통 코드다. 컨텍스트 이름 같은 프로젝트 지식은 인자로 받는다.
 plugins {
-    id("saju.kotlin-library")
+    id("moun.kotlin-library")
 }
 
 dependencies {
