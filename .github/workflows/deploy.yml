@@ -72,7 +72,8 @@ jobs:
       packages: read
     env:
       INPUT_SHA: ${{ inputs.sha }}
-      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      # 공개 저장소라 로그에 서버 주소가 나오지 않도록 Secret으로 둔다
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ vars.DEPLOY_USER }}
     steps:
       - name: Resolve image tag
