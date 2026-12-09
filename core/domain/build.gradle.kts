@@ -1,5 +1,5 @@
 plugins {
-    id("saju.jpa")
+    id("moun.jpa")
     `java-test-fixtures`
 }
 

@@ -1,5 +1,5 @@
 plugins {
-    id("saju.kotlin-library")
+    id("moun.kotlin-library")
 }
 
 dependencies {

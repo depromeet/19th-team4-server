@@ -1,6 +1,6 @@
 spring:
   application:
-    name: saju-public-api
+    name: moun-public-api
   profiles:
     default: local
   config:

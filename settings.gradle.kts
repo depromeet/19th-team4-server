@@ -13,7 +13,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "saju"
+rootProject.name = "moun"
 
 include(
     // apps: 따로 배포되는 실행 단위
