@@ -1,0 +1,16 @@
+# 이미지 빌드에 필요 없는 파일. 빌드 컨텍스트가 저장소 루트라 여기서 걸러낸다.
+.git/
+.github/
+.gradle/
+.idea/
+.kotlin/
+.vscode/
+**/build/
+**/out/
+*.iml
+.DS_Store
+
+# 비밀값과 배포 파일은 이미지에 넣지 않는다
+.env
+**/.env
+deploy/
