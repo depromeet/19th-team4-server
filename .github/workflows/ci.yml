@@ -1,13 +1,16 @@
 name: ci
 
-# PR마다 전체 빌드와 테스트(Testcontainers 포함)를 돌린다
+# PR마다 전체 빌드와 테스트(Testcontainers 포함)를 돌린다.
+# main에서도 돌려 병합된 결과를 확인하고 Gradle 캐시를 저장한다. 캐시는 main 실행에서만 저장되고 PR은 읽기만 한다.
 on:
   pull_request:
+  push:
+    branches: [main]
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
-  # 같은 PR에 새 push가 오면 이전 실행은 결과가 의미 없으므로 취소한다
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}
+  # 같은 PR에 새 push가 오면 이전 실행은 결과가 의미 없으므로 취소한다. main 실행은 끝까지 돌린다.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
