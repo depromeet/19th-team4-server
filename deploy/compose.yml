@@ -42,7 +42,7 @@ services:
         condition: service_healthy
     environment:
       # local 프로필의 기본 DB 계정을 쓰지 않도록 서버용 프로필로 띄운다
-      SPRING_PROFILES_ACTIVE: dev
+      SPRING_PROFILES_ACTIVE: prod
       DB_URL: jdbc:mysql://mysql:3306/moun
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
