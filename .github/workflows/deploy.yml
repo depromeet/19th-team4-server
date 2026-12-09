@@ -1,10 +1,9 @@
 name: deploy
 
-# main에 병합되면 public-api 이미지를 GHCR에 올리고 서버에 배포한다.
-# 수동 실행(workflow_dispatch)에 커밋 SHA를 넣으면 이미 올라간 그 커밋의 이미지로 다시 배포한다.
+# 배포는 수동 실행(Actions → deploy → Run workflow)으로만 한다. main 병합만으로는 배포하지 않는다.
+# 지금 main으로 public-api 이미지를 빌드해 GHCR에 올리고, production 승인을 받은 뒤 서버에 배포한다.
+# 커밋 SHA를 넣으면 빌드하지 않고 이미 올라간 그 커밋의 이미지로 다시 배포한다.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       sha:
@@ -33,6 +32,13 @@ jobs:
       contents: read
       packages: write
     steps:
+      # 다른 브랜치를 골라 실행하면 배포되지 않을 이미지만 올라가므로 여기서 막는다
+      - name: Check branch
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::배포는 main에서만 실행할 수 있습니다"
+          exit 1
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,7 +71,8 @@ jobs:
     if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Secrets는 production Environment에만 있고, main 브랜치에서만 쓸 수 있다
+    # Secrets는 production Environment에만 있고, main 브랜치에서만 쓸 수 있다.
+    # 이 job은 승인자(rin-k645, putdata) 중 한 명이 승인해야 시작된다.
     environment: production
     permissions:
       contents: read
