@@ -1,4 +1,6 @@
 # 서버(Lightsail 4GB)에서 MySQL과 public-api를 같이 띄운다.
+# 서버에는 배포 워크플로(.github/workflows/deploy.yml)가 GHCR 이미지를 받아 띄운다.
+# 로컬에서는 이미지를 직접 빌드해 띄운다.
 #   cd deploy && docker compose up -d --build
 # 비밀값은 같은 폴더의 .env에서 읽는다. .env.example을 복사해서 채운다.
 name: moun
@@ -32,7 +34,8 @@ services:
     build:
       context: ..
       dockerfile: apps/public-api/Dockerfile
-    image: moun-public-api
+    # 서버에서는 배포 워크플로가 .env에 GHCR 이미지(커밋 SHA 태그)를 넣는다. 없으면 로컬 빌드 이미지를 쓴다.
+    image: ${PUBLIC_API_IMAGE:-moun-public-api}
     restart: unless-stopped
     depends_on:
       mysql:
