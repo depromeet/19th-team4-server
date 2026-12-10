@@ -131,17 +131,29 @@ jobs:
           DB_USERNAME: ${{ vars.DB_USERNAME }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           BACKUP_BUCKET: ${{ vars.BACKUP_BUCKET }}
+          CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
+          AUTH_ACCESS_TOKEN_SECRET: ${{ secrets.AUTH_ACCESS_TOKEN_SECRET }}
+          KAKAO_CLIENT_ID: ${{ vars.KAKAO_CLIENT_ID }}
+          KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
         run: |
-          for name in MYSQL_ROOT_PASSWORD DB_USERNAME DB_PASSWORD BACKUP_BUCKET; do
+          names=(
+            MYSQL_ROOT_PASSWORD DB_USERNAME DB_PASSWORD BACKUP_BUCKET
+            CORS_ALLOWED_ORIGINS
+            AUTH_ACCESS_TOKEN_SECRET KAKAO_CLIENT_ID KAKAO_CLIENT_SECRET
+          )
+          for name in "${names[@]}"; do
             value="${!name}"
             if [[ -z "$value" || "$value" == *"'"* ]]; then
               echo "::error::$name 값이 비어 있거나 작은따옴표가 들어 있습니다"
               exit 1
             fi
           done
-          printf "MYSQL_ROOT_PASSWORD='%s'\nDB_USERNAME='%s'\nDB_PASSWORD='%s'\nBACKUP_BUCKET='%s'\nPUBLIC_API_IMAGE='%s'\n" \
-            "$MYSQL_ROOT_PASSWORD" "$DB_USERNAME" "$DB_PASSWORD" "$BACKUP_BUCKET" "$DEPLOY_IMAGE" \
-            | ssh deploy 'umask 077 && cat > /srv/moun/deploy/.env.tmp && mv /srv/moun/deploy/.env.tmp /srv/moun/deploy/.env'
+          {
+            for name in "${names[@]}"; do
+              printf "%s='%s'\n" "$name" "${!name}"
+            done
+            printf "PUBLIC_API_IMAGE='%s'\n" "$DEPLOY_IMAGE"
+          } | ssh deploy 'umask 077 && cat > /srv/moun/deploy/.env.tmp && mv /srv/moun/deploy/.env.tmp /srv/moun/deploy/.env'
 
       # 이 토큰은 워크플로가 끝나면 만료된다. deploy.sh가 이미지를 받은 뒤 바로 로그아웃한다.
       - name: Log in to GHCR on server
