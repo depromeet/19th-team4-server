@@ -11,9 +11,7 @@ dependencies {
     api(libs.testcontainers.mysql)
     api(libs.archunit.junit5)
 
-    // 테스트 DB 스키마를 core:domain의 db/migration 스크립트로 만든다. 운영에서는 쓰지 않는다.
-    runtimeOnly(libs.spring.boot.starter.flyway)
-    runtimeOnly(libs.flyway.mysql)
+    // 테스트 DB 스키마는 core:domain이 가져오는 Flyway가 db/migration 스크립트로 만든다(운영과 같다).
 
     // 이 모듈 자체의 테스트용. 규칙 검증용 fixture 클래스가 Spring, JPA 어노테이션을 쓴다.
     testImplementation(libs.spring.boot.starter.data.jpa)

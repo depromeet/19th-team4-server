@@ -1,15 +1,40 @@
 package com.moun.app.api
 
+import com.moun.app.domain.common.config.JpaConfig
 import com.moun.app.support.testsupport.db.MySqlTestContainer
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.testcontainers.context.ImportTestcontainers
+import org.springframework.context.ApplicationContext
+import javax.sql.DataSource
+import kotlin.test.assertTrue
 
 @SpringBootTest
 @ImportTestcontainers(MySqlTestContainer::class)
 class PublicApiApplicationTest {
 
+    @Autowired
+    lateinit var context: ApplicationContext
+
+    @Autowired
+    lateinit var dataSource: DataSource
+
     @Test
     fun `애플리케이션 컨텍스트가 뜬다`() {
+    }
+
+    @Test
+    fun `앱이 뜰 때 Flyway가 실행되어 실행 기록 테이블을 만든다`() {
+        val exists = dataSource.connection.use { connection ->
+            connection.metaData.getTables(connection.catalog, null, "flyway_schema_history", null).use { it.next() }
+        }
+
+        assertTrue(exists, "flyway_schema_history 테이블이 없습니다")
+    }
+
+    @Test
+    fun `core domain의 Entity와 Repository 등록 설정을 가져온다`() {
+        assertTrue(context.getBeanNamesForType(JpaConfig::class.java).isNotEmpty())
     }
 }
