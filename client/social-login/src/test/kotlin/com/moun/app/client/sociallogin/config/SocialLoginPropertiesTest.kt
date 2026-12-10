@@ -17,6 +17,8 @@ class SocialLoginPropertiesTest {
         runner.withPropertyValues(
             "social-login.kakao.client-id=kakao-client-id",
             "social-login.kakao.client-secret=",
+            "social-login.naver.client-id=naver-client-id",
+            "social-login.naver.client-secret=naver-client-secret",
         ).run { context ->
             val failure = assertNotNull(context.startupFailure)
             val cause = assertIs<BindValidationException>(generateSequence(failure) { it.cause }.last())
