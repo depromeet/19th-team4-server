@@ -23,3 +23,21 @@ V202612101430__create_member_table.sql
 - **실행한 스크립트는 고치지 않는다.** Flyway가 체크섬을 비교해서 다르면 앱이 뜨지 않는다. 바꿀 내용은 새 스크립트로 추가한다.
 - 스크립트를 추가하면 같은 PR에서 Entity도 맞춘다. Repository 테스트(`@DataJpaTest`)가 스키마 검사를 같이 한다.
 - Flyway `clean`(DB 전체 삭제)은 쓰지 않는다. 기본값이 꺼짐이다.
+
+## 로컬 DB
+
+Flyway는 `flyway_schema_history` 없이 테이블이 이미 있는 스키마에서는 실행을 거부하고, 앱이 뜨지 않는다.
+
+```
+FlywayException: Found non-empty schema(s) `moun` but no schema history table.
+```
+
+로컬 `moun` 스키마에 손으로 만든 테이블이 있으면(예: Flyway를 붙이기 전에 #9를 띄우려고 만든 테이블) 스키마를 지우고 다시 만든 뒤 앱을 띄운다.
+
+```sql
+DROP DATABASE moun;
+CREATE DATABASE moun;
+```
+
+`baseline-on-migrate`는 켜지 않는다. 테이블이 있는 스키마에서 스크립트를 건너뛰어 스키마가 어긋난 것을 가리고,
+local에만 켜도 이어서 실행되는 `CREATE TABLE`이 이미 있는 테이블 때문에 실패한다.
