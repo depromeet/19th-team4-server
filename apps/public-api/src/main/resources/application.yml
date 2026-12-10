@@ -7,3 +7,4 @@ spring:
     import:
       - classpath:domain.yml
       - classpath:web.yml
+      - classpath:social-login.yml
