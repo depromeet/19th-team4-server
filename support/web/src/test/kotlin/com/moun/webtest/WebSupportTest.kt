@@ -27,12 +27,13 @@ class WebSupportTest {
 
     private data class Result(val status: Int, val body: JsonNode, val raw: String, val headers: HttpResponse<String>)
 
-    private fun call(method: String, path: String, json: String? = null): Result {
+    private fun call(method: String, path: String, json: String? = null, accept: String? = null): Result {
         val publisher = json?.let { HttpRequest.BodyPublishers.ofString(it) } ?: HttpRequest.BodyPublishers.noBody()
-        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
+        val builder = HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
             .method(method, publisher)
             .header("Content-Type", "application/json")
-            .build()
+        accept?.let { builder.header("Accept", it) }
+        val request = builder.build()
         val response = client.send(request, HttpResponse.BodyHandlers.ofString())
         return Result(response.statusCode(), jsonMapper.readTree(response.body()), response.body(), response)
     }
@@ -163,6 +164,31 @@ class WebSupportTest {
     }
 
     @Test
+    fun `이름을 따로 지정한 쿼리 값의 검증 실패는 요청에 쓴 이름으로 알려 준다`() {
+        val result = call("GET", "/test/alias?page=0")
+
+        assertError(result, 400, "INVALID_INPUT")
+        assertEquals(listOf("page"), fields(result))
+    }
+
+    @Test
+    fun `쿼리 값을 객체로 받다 변환에 실패해도 요청 값과 타입 이름을 내보내지 않는다`() {
+        val result = call("GET", "/test/model?count=secret123")
+
+        assertError(result, 400, "INVALID_INPUT")
+        assertEquals(listOf("count"), fields(result))
+        assertEquals("형식이 올바르지 않습니다.", result.body["errors"][0]["reason"].asString())
+        assertFalse(result.raw.contains("secret123") || result.raw.contains("java."), result.raw)
+    }
+
+    @Test
+    fun `쿼리 값을 객체로 받을 때 검증 실패는 제약 메시지를 쓴다`() {
+        val result = call("GET", "/test/model?count=0")
+
+        assertEquals("양수여야 합니다.", result.body["errors"][0]["reason"].asString())
+    }
+
+    @Test
     fun `지원하지 않는 메서드는 405와 INVALID_INPUT이고 Allow 헤더를 유지한다`() {
         val result = call("POST", "/test/ok", "{}")
 
@@ -212,6 +238,35 @@ class WebSupportTest {
 
         assertError(result, 500, "INTERNAL_ERROR")
         assertFalse(result.raw.contains("내부 정보"), result.raw)
+    }
+
+    // ── Accept 헤더 ──
+
+    @Test
+    fun `Accept가 JSON이 아니어도 에러 응답은 JSON으로 쓴다`() {
+        val cases = listOf(
+            "/test/domain/TEST_CONFLICT" to 409,
+            "/test/boom" to 500,
+            "/test/param?count=abc" to 400,
+            "/no-such-path" to 404,
+            "/filter/domain" to 401,
+            "/filter/boom" to 500,
+        )
+        cases.forEach { (path, status) ->
+            val result = call("GET", path, accept = "application/xml")
+
+            assertEquals(status, result.status, "$path ${result.raw}")
+            assertTrue(result.headers.headers().firstValue("Content-Type").get().startsWith("application/json"), path)
+            assertEquals(status, result.body["status"].asInt(), path)
+        }
+    }
+
+    @Test
+    fun `응답할 수 없는 Accept면 406 INVALID_INPUT을 JSON으로 준다`() {
+        val result = call("GET", "/test/ok", accept = "application/xml")
+
+        assertError(result, 406, "INVALID_INPUT")
+        assertTrue(result.headers.headers().firstValue("Content-Type").get().startsWith("application/json"))
     }
 
     // ── Swagger ──

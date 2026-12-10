@@ -1,0 +1,8 @@
+# SwaggerDisableTest용: 앱 설정 파일에서 Swagger를 끌 수 있는지 확인한다
+spring:
+  config:
+    import:
+      - classpath:web.yml
+springdoc:
+  api-docs:
+    enabled: false

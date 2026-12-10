@@ -16,6 +16,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.context.annotation.Bean
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.ModelAttribute
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -76,6 +77,11 @@ data class ProfileRequest(
     val birthDate: String,
 )
 
+data class SearchQuery(
+    @field:Positive(message = "양수여야 합니다.")
+    var count: Int = 1,
+)
+
 data class CreateRequest(
     @field:Size(min = 1, max = 10, message = "1~10자로 입력해 주세요.")
     val name: String,
@@ -114,6 +120,12 @@ class TestController {
 
     @GetMapping("/path/{id}")
     fun path(@PathVariable @Positive(message = "양수여야 합니다.") id: Long) = ApiResult.ok(id)
+
+    @GetMapping("/alias")
+    fun alias(@RequestParam("page") @Positive(message = "양수여야 합니다.") count: Int) = ApiResult.ok(count)
+
+    @GetMapping("/model")
+    fun model(@Valid @ModelAttribute query: SearchQuery) = ApiResult.ok(query.count)
 
     @GetMapping("/boom")
     fun boom(): Nothing = throw IllegalStateException("SELECT * FROM member 내부 정보")

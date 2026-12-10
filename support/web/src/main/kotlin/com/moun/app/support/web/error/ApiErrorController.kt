@@ -5,6 +5,7 @@ import jakarta.servlet.RequestDispatcher
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.boot.webmvc.error.ErrorController
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
@@ -34,6 +35,7 @@ class ApiErrorController : ErrorController {
             body.status >= 500 -> log.error("[{}] Controller 밖에서 난 예외", body.code, exception)
             domainException != null -> log.warn("[{}] {}", body.code, domainException.message)
         }
-        return ResponseEntity.status(body.status).body(body)
+        // Accept와 상관없이 JSON으로 쓴다(GlobalExceptionHandler와 같은 이유)
+        return ResponseEntity.status(body.status).contentType(MediaType.APPLICATION_JSON).body(body)
     }
 }

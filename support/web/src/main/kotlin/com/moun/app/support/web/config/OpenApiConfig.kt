@@ -21,7 +21,8 @@ object OpenApiConfig {
 
     fun customizer() = OpenApiCustomizer { openApi ->
         val components = openApi.components ?: Components().also { openApi.components = it }
-        ModelConverters.getInstance().read(ApiErrorResponse::class.java).forEach { (name, schema) ->
+        // read는 최상위 모델만 돌려준다. errors가 가리키는 FieldErrorResponse까지 등록하려면 readAll을 쓴다
+        ModelConverters.getInstance().readAll(ApiErrorResponse::class.java).forEach { (name, schema) ->
             components.addSchemas(name, schema)
         }
         components.addSecuritySchemes(
