@@ -8,3 +8,17 @@ spring:
       - classpath:domain.yml
       - classpath:web.yml
       - classpath:social-login.yml
+auth:
+  access-token:
+    # Base64로 인코딩한 256비트 이상의 서명 키
+    secret: ${AUTH_ACCESS_TOKEN_SECRET:}
+    ttl: 30m
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+auth:
+  access-token:
+    secret: ${AUTH_ACCESS_TOKEN_SECRET:bG9jYWwtb25seS1hY2Nlc3MtdG9rZW4tc2VjcmV0LW5vdC1mb3Itc2VydmVycw==}
