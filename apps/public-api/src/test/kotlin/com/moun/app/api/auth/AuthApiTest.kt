@@ -52,12 +52,18 @@ class AuthApiTest {
 
     private val kakao get() = kakaoLoginClient as FakeSocialLoginClient
 
+    @TestBean(name = "naverLoginClient", methodName = "fakeNaverLoginClient")
+    private lateinit var naverLoginClient: SocialLoginClient
+
+    private val naver get() = naverLoginClient as FakeSocialLoginClient
+
     private val client = HttpClient.newHttpClient()
 
     @AfterEach
     fun tearDown() {
         DatabaseCleaner(dataSource).clean()
         kakao.reset()
+        naver.reset()
     }
 
     @Test
@@ -89,6 +95,17 @@ class AuthApiTest {
         val second = memberIdOf(login().body["data"]["accessToken"].asString())
 
         assertNotEquals(first, second)
+    }
+
+    @Test
+    fun `벤더가 다르면 사용자 번호가 같아도 다른 회원이다`() {
+        kakao.providerUserId = "same-id"
+        naver.providerUserId = "same-id"
+
+        val kakaoMember = memberIdOf(login("KAKAO").body["data"]["accessToken"].asString())
+        val naverMember = memberIdOf(login("NAVER").body["data"]["accessToken"].asString())
+
+        assertNotEquals(kakaoMember, naverMember)
     }
 
     @Test
@@ -203,7 +220,8 @@ class AuthApiTest {
 
     private data class Result(val status: Int, val body: JsonNode, val raw: String)
 
-    private fun login() = call("/auth/login", """{"provider":"KAKAO","code":"c","redirectUri":"r","state":"s"}""")
+    private fun login(provider: String = "KAKAO") =
+        call("/auth/login", """{"provider":"$provider","code":"c","redirectUri":"r","state":"s"}""")
 
     private fun refresh(refreshToken: String) = call("/auth/refresh", """{"refreshToken":"$refreshToken"}""")
 
@@ -253,5 +271,8 @@ class AuthApiTest {
     companion object {
         @JvmStatic
         fun fakeKakaoLoginClient(): SocialLoginClient = FakeSocialLoginClient(SocialProvider.KAKAO)
+
+        @JvmStatic
+        fun fakeNaverLoginClient(): SocialLoginClient = FakeSocialLoginClient(SocialProvider.NAVER)
     }
 }

@@ -10,8 +10,17 @@ import org.springframework.validation.annotation.Validated
 internal class SocialLoginProperties(
     @field:Valid
     val kakao: Kakao,
+    @field:Valid
+    val naver: Naver,
 ) {
     class Kakao(
+        @field:NotBlank
+        val clientId: String,
+        @field:NotBlank
+        val clientSecret: String,
+    )
+
+    class Naver(
         @field:NotBlank
         val clientId: String,
         @field:NotBlank
