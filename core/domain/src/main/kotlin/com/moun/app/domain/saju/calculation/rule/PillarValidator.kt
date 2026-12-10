@@ -1,5 +1,8 @@
-package com.moun.app.domain.saju.calculation
+package com.moun.app.domain.saju.calculation.rule
 
+import com.moun.app.domain.saju.calculation.ganji.BirthInput
+import com.moun.app.domain.saju.calculation.ganji.FourPillars
+import com.moun.app.domain.saju.calculation.ganji.Pillar
 import java.time.MonthDay
 
 /**

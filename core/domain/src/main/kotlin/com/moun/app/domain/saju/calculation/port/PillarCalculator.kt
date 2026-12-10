@@ -1,4 +1,7 @@
-package com.moun.app.domain.saju.calculation
+package com.moun.app.domain.saju.calculation.port
+
+import com.moun.app.domain.saju.calculation.ganji.BirthInput
+import com.moun.app.domain.saju.calculation.ganji.FourPillars
 
 /**
  * 출생 정보로 사주팔자를 구한다.

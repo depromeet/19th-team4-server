@@ -1,5 +1,7 @@
-package com.moun.app.domain.saju.calculation
+package com.moun.app.domain.saju.calculation.port
 
+import com.moun.app.domain.saju.calculation.rule.PillarValidation
+import com.moun.app.domain.saju.calculation.rule.PillarValidator
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.TestFactory

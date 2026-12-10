@@ -1,4 +1,4 @@
-package com.moun.app.domain.saju.calculation
+package com.moun.app.domain.saju.calculation.ganji
 
 /** 천간 10개. 선언 순서가 갑(0)부터 계(9)까지의 순번이다. */
 enum class HeavenlyStem(val korean: String, val element: FiveElement) {

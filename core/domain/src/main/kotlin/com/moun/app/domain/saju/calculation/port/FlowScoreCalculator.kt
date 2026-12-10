@@ -1,4 +1,6 @@
-package com.moun.app.domain.saju.calculation
+package com.moun.app.domain.saju.calculation.port
+
+import com.moun.app.domain.saju.calculation.ganji.FourPillars
 
 /** 사주팔자로 한 해의 흐름을 구한다. */
 interface FlowScoreCalculator {

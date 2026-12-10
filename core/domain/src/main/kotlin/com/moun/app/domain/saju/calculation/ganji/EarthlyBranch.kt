@@ -1,4 +1,4 @@
-package com.moun.app.domain.saju.calculation
+package com.moun.app.domain.saju.calculation.ganji
 
 /** 지지 12개. 선언 순서가 자(0)부터 해(11)까지의 순번이다. */
 enum class EarthlyBranch(val korean: String, val element: FiveElement) {

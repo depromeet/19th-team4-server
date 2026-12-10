@@ -1,5 +1,11 @@
-package com.moun.app.domain.saju.calculation
+package com.moun.app.domain.saju.calculation.rule
 
+import com.moun.app.domain.saju.calculation.ganji.EarthlyBranch
+import com.moun.app.domain.saju.calculation.ganji.FiveElement
+import com.moun.app.domain.saju.calculation.ganji.FourPillars
+import com.moun.app.domain.saju.calculation.ganji.HeavenlyStem
+import com.moun.app.domain.saju.calculation.ganji.Pillar
+import com.moun.app.domain.saju.calculation.port.PillarFixtures
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.Test

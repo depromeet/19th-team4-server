@@ -1,4 +1,4 @@
-package com.moun.app.domain.saju.calculation
+package com.moun.app.domain.saju.calculation.ganji
 
 import java.time.LocalDate
 import java.time.LocalTime

@@ -1,4 +1,4 @@
-package com.moun.app.domain.saju.calculation
+package com.moun.app.domain.saju.calculation.ganji
 
 /** 오행. 상생 순서(목 → 화 → 토 → 금 → 수)로 둔다. */
 enum class FiveElement(val korean: String) {

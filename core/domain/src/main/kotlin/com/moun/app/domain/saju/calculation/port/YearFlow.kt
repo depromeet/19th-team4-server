@@ -1,4 +1,4 @@
-package com.moun.app.domain.saju.calculation
+package com.moun.app.domain.saju.calculation.port
 
 /**
  * 한 해의 흐름. 대상 연도와 지난 한 해 결과 카드에 쓴다.

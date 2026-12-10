@@ -1,4 +1,4 @@
-package com.moun.app.domain.saju.calculation
+package com.moun.app.domain.saju.calculation.ganji
 
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows

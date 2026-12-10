@@ -1,5 +1,8 @@
-package com.moun.app.domain.saju.calculation
+package com.moun.app.domain.saju.calculation.port
 
+import com.moun.app.domain.saju.calculation.ganji.BirthInput
+import com.moun.app.domain.saju.calculation.ganji.FourPillars
+import com.moun.app.domain.saju.calculation.ganji.Pillar
 import java.time.LocalDate
 import java.time.LocalTime
 

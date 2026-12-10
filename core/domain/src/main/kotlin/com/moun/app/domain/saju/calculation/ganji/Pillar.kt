@@ -1,10 +1,10 @@
-package com.moun.app.domain.saju.calculation
+package com.moun.app.domain.saju.calculation.ganji
 
 /**
  * 기둥 하나(천간 + 지지). 예: 갑자, 병인.
  *
  * 60갑자에 없는 조합(예: 갑축)도 만들 수 있다. LLM이나 외부 계산이 준 값을 그대로 담은 뒤
- * [PillarValidator]가 걸러 내기 위해서다. 60갑자 안의 값인지는 [isSexagenary]로 확인한다.
+ * `PillarValidator`가 걸러 내기 위해서다. 60갑자 안의 값인지는 [isSexagenary]로 확인한다.
  */
 data class Pillar(
     val stem: HeavenlyStem,

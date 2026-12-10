@@ -1,4 +1,4 @@
-package com.moun.app.domain.saju.calculation
+package com.moun.app.domain.saju.calculation.ganji
 
 /**
  * 사주팔자. 출생 시각을 모르면 [hour]가 null이고 여섯 글자로 본다.
