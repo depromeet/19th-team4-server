@@ -135,11 +135,14 @@ jobs:
           AUTH_ACCESS_TOKEN_SECRET: ${{ secrets.AUTH_ACCESS_TOKEN_SECRET }}
           KAKAO_CLIENT_ID: ${{ vars.KAKAO_CLIENT_ID }}
           KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
+          NAVER_CLIENT_ID: ${{ vars.NAVER_CLIENT_ID }}
+          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
         run: |
           names=(
             MYSQL_ROOT_PASSWORD DB_USERNAME DB_PASSWORD BACKUP_BUCKET
             CORS_ALLOWED_ORIGINS
             AUTH_ACCESS_TOKEN_SECRET KAKAO_CLIENT_ID KAKAO_CLIENT_SECRET
+            NAVER_CLIENT_ID NAVER_CLIENT_SECRET
           )
           for name in "${names[@]}"; do
             value="${!name}"
