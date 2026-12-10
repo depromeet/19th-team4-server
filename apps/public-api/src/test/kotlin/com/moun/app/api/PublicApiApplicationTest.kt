@@ -1,6 +1,6 @@
 package com.moun.app.api
 
-import com.moun.app.domain.JpaConfig
+import com.moun.app.domain.common.config.JpaConfig
 import com.moun.app.support.testsupport.db.MySqlTestContainer
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired

@@ -1,4 +1,4 @@
-package com.moun.app.domain
+package com.moun.app.domain.common.config
 
 import org.springframework.boot.persistence.autoconfigure.EntityScan
 import org.springframework.context.annotation.Configuration
