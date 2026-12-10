@@ -6,6 +6,7 @@ spring-ai = "2.0.3"
 aws-sdk = "2.59.7"
 archunit = "1.5.1"
 mockk = "1.14.12"
+springdoc = "3.2.0"           # Spring Boot 4.1 기준으로 빌드된 버전
 
 [libraries]
 # BOM
@@ -27,6 +28,9 @@ spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-
 mysql-connector = { module = "com.mysql:mysql-connector-j" }
 spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
 flyway-mysql = { module = "org.flywaydb:flyway-mysql" }
+
+# API 문서
+springdoc-openapi-starter-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
 
 # Spring AI (버전은 spring-ai-bom이 관리)
 spring-ai-client-chat = { module = "org.springframework.ai:spring-ai-client-chat" }

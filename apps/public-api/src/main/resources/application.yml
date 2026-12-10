@@ -6,3 +6,4 @@ spring:
   config:
     import:
       - classpath:domain.yml
+      - classpath:web.yml
