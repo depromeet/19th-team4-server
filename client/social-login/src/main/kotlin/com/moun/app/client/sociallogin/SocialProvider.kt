@@ -1,0 +1,5 @@
+package com.moun.app.client.sociallogin
+
+enum class SocialProvider {
+    KAKAO,
+}

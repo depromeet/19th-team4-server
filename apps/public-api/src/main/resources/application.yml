@@ -7,7 +7,26 @@ spring:
     import:
       - classpath:domain.yml
       - classpath:web.yml
+      - classpath:social-login.yml
 
 server:
   # Nginx가 넘기는 X-Forwarded-Proto를 믿어, 요청 주소를 https://로 본다 (Swagger 서버 주소 등)
   forward-headers-strategy: native
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+auth:
+  access-token:
+    # Base64로 인코딩한 256비트 이상의 서명 키
+    secret: ${AUTH_ACCESS_TOKEN_SECRET:}
+    ttl: 30m
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+auth:
+  access-token:
+    secret: ${AUTH_ACCESS_TOKEN_SECRET:bG9jYWwtb25seS1hY2Nlc3MtdG9rZW4tc2VjcmV0LW5vdC1mb3Itc2VydmVycw==}

@@ -12,6 +12,7 @@ dependencies {
     implementation(project(":support:web"))
     implementation(project(":support:logging"))
     implementation(project(":support:monitoring"))
+    implementation(libs.spring.security.oauth2.jose)
 
     testImplementation(project(":support:test-support"))
     testImplementation(testFixtures(project(":core:domain")))

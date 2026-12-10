@@ -29,6 +29,9 @@ mysql-connector = { module = "com.mysql:mysql-connector-j" }
 spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
 flyway-mysql = { module = "org.flywaydb:flyway-mysql" }
 
+# Spring Security (버전은 spring-boot-bom이 관리)
+spring-security-oauth2-jose = { module = "org.springframework.security:spring-security-oauth2-jose" }
+
 # API 문서
 springdoc-openapi-starter-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
 

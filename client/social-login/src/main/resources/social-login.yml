@@ -1,0 +1,16 @@
+# client:social-login의 벤더 설정. 앱은 spring.config.import로 가져온다.
+# dev/prod는 비밀값을 저장소에 두지 않고 환경변수로 주입한다.
+social-login:
+  kakao:
+    client-id: ${KAKAO_CLIENT_ID:}
+    client-secret: ${KAKAO_CLIENT_SECRET:}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+social-login:
+  kakao:
+    client-id: ${KAKAO_CLIENT_ID:local-kakao-client-id}
+    client-secret: ${KAKAO_CLIENT_SECRET:local-kakao-client-secret}
