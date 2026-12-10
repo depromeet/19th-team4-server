@@ -1,0 +1,14 @@
+# support:web의 공통 설정. 앱은 spring.config.import로 가져온다.
+# import로 가져온 값은 앱의 설정 파일보다 우선하므로, 앱이 바꿔야 할 수 있는 설정은 여기에 두지 않는다.
+server:
+  error:
+    # 에러 응답은 ApiErrorController가 JSON으로 쓴다
+    whitelabel:
+      enabled: false
+spring:
+  mvc:
+    problemdetails:
+      enabled: false
+# Swagger(springdoc)는 기본으로 켜져 있다. 지금은 서버가 한 대라 prod 서버가 dev 역할도 해서 켜 둔다.
+# dev 서버를 나누면 앱의 prod 설정에서 springdoc.api-docs.enabled, springdoc.swagger-ui.enabled를 false로 바꾸고
+# Nginx에서 경로를 막는다.
