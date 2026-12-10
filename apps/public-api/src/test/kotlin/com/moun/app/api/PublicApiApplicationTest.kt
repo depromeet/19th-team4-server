@@ -1,6 +1,7 @@
 package com.moun.app.api
 
 import com.moun.app.domain.common.config.JpaConfig
+import com.moun.app.infra.ai.LlmClient
 import com.moun.app.support.testsupport.db.MySqlTestContainer
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -36,5 +37,10 @@ class PublicApiApplicationTest {
     @Test
     fun `core domain의 Entity와 Repository 등록 설정을 가져온다`() {
         assertTrue(context.getBeanNamesForType(JpaConfig::class.java).isNotEmpty())
+    }
+
+    @Test
+    fun `API 키가 없어도 뜨고 LlmClient를 주입받는다`() {
+        assertTrue(context.getBeanNamesForType(LlmClient::class.java).isNotEmpty())
     }
 }

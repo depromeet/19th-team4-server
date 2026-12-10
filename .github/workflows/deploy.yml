@@ -135,6 +135,7 @@ jobs:
           AUTH_ACCESS_TOKEN_SECRET: ${{ secrets.AUTH_ACCESS_TOKEN_SECRET }}
           KAKAO_CLIENT_ID: ${{ vars.KAKAO_CLIENT_ID }}
           KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           names=(
             MYSQL_ROOT_PASSWORD DB_USERNAME DB_PASSWORD BACKUP_BUCKET
@@ -148,8 +149,16 @@ jobs:
               exit 1
             fi
           done
+          # LLM 기능이 열리기 전이라 비어 있어도 배포한다. 비어 있으면 앱은 뜨고 LLM 호출만 실패한다
+          if [[ "$ANTHROPIC_API_KEY" == *"'"* ]]; then
+            echo "::error::ANTHROPIC_API_KEY 값에 작은따옴표가 들어 있습니다"
+            exit 1
+          fi
+          if [[ -z "$ANTHROPIC_API_KEY" ]]; then
+            echo "::warning::ANTHROPIC_API_KEY가 비어 있어 LLM 호출이 실패합니다"
+          fi
           {
-            for name in "${names[@]}"; do
+            for name in "${names[@]}" ANTHROPIC_API_KEY; do
               printf "%s='%s'\n" "$name" "${!name}"
             done
             printf "PUBLIC_API_IMAGE='%s'\n" "$DEPLOY_IMAGE"

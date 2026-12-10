@@ -43,6 +43,12 @@ plugins.withId("java-test-fixtures") {
     }
 }
 
+// 실제 LLM을 부르는 테스트(@Tag("llm"))는 비용이 들어 기본 실행과 CI에서 뺀다.
+// 돌릴 때: ANTHROPIC_API_KEY=... ./gradlew test -PllmTests
+val includeLlmTests = providers.gradleProperty("llmTests").isPresent
+
 tasks.withType<Test>().configureEach {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        if (!includeLlmTests) excludeTags("llm")
+    }
 }
