@@ -20,6 +20,9 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.security.MessageDigest
+import java.time.LocalDateTime
+import java.util.HexFormat
 import javax.crypto.SecretKey
 import javax.sql.DataSource
 import kotlin.test.assertEquals
@@ -76,6 +79,7 @@ class AuthApiTest {
 
         assertEquals(first, second)
         assertEquals(1, count("member"))
+        assertEquals(2, count("refresh_token"))
     }
 
     @Test
@@ -119,21 +123,91 @@ class AuthApiTest {
     }
 
     @Test
+    fun `로그인하면 Refresh Token도 주고 서버에는 해시만 남긴다`() {
+        val refreshToken = login().body["data"]["refreshToken"].asString()
+
+        val storedHash = jdbcTemplate.queryForObject("SELECT token_hash FROM refresh_token", String::class.java)
+        assertEquals(sha256Hex(refreshToken), storedHash)
+    }
+
+    @Test
+    fun `Refresh Token으로 두 토큰을 새로 받고 보낸 Refresh Token은 더 쓸 수 없다`() {
+        val first = login().body["data"]
+
+        val result = refresh(first["refreshToken"].asString())
+
+        assertEquals(200, result.status, result.raw)
+        val second = result.body["data"]
+        assertEquals(memberIdOf(first["accessToken"].asString()), memberIdOf(second["accessToken"].asString()))
+        assertError(refresh(first["refreshToken"].asString()), 401, "AUTH_REFRESH_TOKEN_INVALID")
+        assertEquals(200, refresh(second["refreshToken"].asString()).status)
+    }
+
+    @Test
+    fun `재발급하면 Refresh Token 만료 시각을 다시 14일 뒤로 잡는다`() {
+        val refreshToken = login().body["data"]["refreshToken"].asString()
+        jdbcTemplate.update("UPDATE refresh_token SET expires_at = ?", LocalDateTime.now().plusMinutes(1))
+
+        refresh(refreshToken)
+
+        val expiresAt = jdbcTemplate.queryForObject("SELECT expires_at FROM refresh_token", LocalDateTime::class.java)!!
+        assertTrue(expiresAt.isAfter(LocalDateTime.now().plusDays(14).minusMinutes(1)), expiresAt.toString())
+    }
+
+    @Test
+    fun `없거나 만료된 Refresh Token은 401 AUTH_REFRESH_TOKEN_INVALID다`() {
+        assertError(refresh("unknown-refresh-token"), 401, "AUTH_REFRESH_TOKEN_INVALID")
+
+        val refreshToken = login().body["data"]["refreshToken"].asString()
+        jdbcTemplate.update("UPDATE refresh_token SET expires_at = ?", LocalDateTime.now().minusSeconds(1))
+
+        assertError(refresh(refreshToken), 401, "AUTH_REFRESH_TOKEN_INVALID")
+    }
+
+    @Test
+    fun `로그아웃하면 그 Refresh Token은 더 쓸 수 없다`() {
+        val refreshToken = login().body["data"]["refreshToken"].asString()
+
+        val result = logout(refreshToken)
+
+        assertEquals(200, result.status, result.raw)
+        assertTrue(result.body["data"].isNull, result.raw)
+        assertError(refresh(refreshToken), 401, "AUTH_REFRESH_TOKEN_INVALID")
+    }
+
+    @Test
+    fun `없는 Refresh Token으로 로그아웃해도 200이다`() {
+        assertEquals(200, logout("unknown-refresh-token").status)
+    }
+
+    @Test
+    fun `재발급과 로그아웃에 Refresh Token이 없으면 400 INVALID_INPUT이다`() {
+        assertError(call("/auth/refresh", "{}"), 400, "INVALID_INPUT")
+        assertError(call("/auth/logout", """{"refreshToken":" "}"""), 400, "INVALID_INPUT")
+    }
+
+    @Test
     fun `인증 API는 Swagger 문서에 토큰 없이 부르는 API로 나온다`() {
         val response = client.send(
             HttpRequest.newBuilder(URI.create("http://localhost:$port/v3/api-docs")).build(),
             HttpResponse.BodyHandlers.ofString(),
         )
-        val operation = jsonMapper.readTree(response.body())["paths"]["/auth/login"]["post"]
+        val paths = jsonMapper.readTree(response.body())["paths"]
 
-        assertTrue(operation["security"].isEmpty, operation.toString())
-        assertTrue(operation["responses"]["200"].has("content"), operation.toString())
-        assertTrue(operation["responses"].has("401"), operation.toString())
+        listOf("/auth/login", "/auth/refresh", "/auth/logout").forEach { path ->
+            val operation = paths[path]["post"]
+            assertTrue(operation["security"].isEmpty, "$path: $operation")
+            assertTrue(operation["responses"]["200"].has("content"), "$path: $operation")
+        }
     }
 
     private data class Result(val status: Int, val body: JsonNode, val raw: String)
 
     private fun login() = call("/auth/login", """{"provider":"KAKAO","code":"c","redirectUri":"r","state":"s"}""")
+
+    private fun refresh(refreshToken: String) = call("/auth/refresh", """{"refreshToken":"$refreshToken"}""")
+
+    private fun logout(refreshToken: String) = call("/auth/logout", """{"refreshToken":"$refreshToken"}""")
 
     private fun call(path: String, json: String): Result {
         val request = HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
@@ -161,6 +235,9 @@ class AuthApiTest {
 
     private fun memberIdOf(accessToken: String): Long =
         NimbusJwtDecoder.withSecretKey(accessTokenKey).build().decode(accessToken).subject!!.toLong()
+
+    private fun sha256Hex(value: String): String =
+        HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.toByteArray()))
 
     private fun count(table: String): Int =
         jdbcTemplate.queryForObject("SELECT COUNT(*) FROM $table", Int::class.java)!!
