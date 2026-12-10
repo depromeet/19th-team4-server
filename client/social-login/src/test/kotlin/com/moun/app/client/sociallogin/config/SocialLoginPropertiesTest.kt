@@ -19,10 +19,14 @@ class SocialLoginPropertiesTest {
             "social-login.kakao.client-secret=",
             "social-login.naver.client-id=naver-client-id",
             "social-login.naver.client-secret=naver-client-secret",
+            "social-login.apple.client-id=apple-client-id",
+            "social-login.apple.team-id=apple-team-id",
+            "social-login.apple.key-id=apple-key-id",
+            "social-login.apple.private-key=",
         ).run { context ->
             val failure = assertNotNull(context.startupFailure)
             val cause = assertIs<BindValidationException>(generateSequence(failure) { it.cause }.last())
-            assertEquals(setOf("kakao.clientSecret"), cause.validationErrors.allErrors.map { (it as FieldError).field }.toSet())
+            assertEquals(setOf("kakao.clientSecret", "apple.privateKey"), cause.validationErrors.allErrors.map { (it as FieldError).field }.toSet())
         }
     }
 

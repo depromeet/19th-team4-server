@@ -12,6 +12,8 @@ internal class SocialLoginProperties(
     val kakao: Kakao,
     @field:Valid
     val naver: Naver,
+    @field:Valid
+    val apple: Apple,
 ) {
     class Kakao(
         @field:NotBlank
@@ -25,5 +27,16 @@ internal class SocialLoginProperties(
         val clientId: String,
         @field:NotBlank
         val clientSecret: String,
+    )
+
+    class Apple(
+        @field:NotBlank
+        val clientId: String,
+        @field:NotBlank
+        val teamId: String,
+        @field:NotBlank
+        val keyId: String,
+        @field:NotBlank
+        val privateKey: String,
     )
 }
