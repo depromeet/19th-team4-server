@@ -2,7 +2,6 @@ package com.moun.app.api.common.security
 
 import com.moun.app.support.web.error.ApiErrorResponseWriter
 import jakarta.servlet.DispatcherType
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -14,10 +13,7 @@ import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
 
 @Configuration(proxyBeanMethods = false)
-class SecurityConfig(
-    @Value("\${auth.request-authentication.enabled}")
-    private val requestAuthenticationEnabled: Boolean,
-) {
+class SecurityConfig {
     @Bean
     fun securityFilterChain(http: HttpSecurity, jwtDecoder: JwtDecoder, writer: ApiErrorResponseWriter): SecurityFilterChain {
         val entryPoint = ApiAuthenticationEntryPoint(writer)
@@ -30,11 +26,7 @@ class SecurityConfig(
             .authorizeHttpRequests { requests ->
                 requests.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 requests.requestMatchers(*PUBLIC_PATHS).permitAll()
-                if (requestAuthenticationEnabled) {
-                    requests.anyRequest().authenticated()
-                } else {
-                    requests.anyRequest().permitAll()
-                }
+                requests.anyRequest().authenticated()
             }
             .oauth2ResourceServer { resourceServer ->
                 resourceServer.bearerTokenResolver(bearerTokenResolver())

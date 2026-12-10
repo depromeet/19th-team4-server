@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 class AuthMemberTestController {
     @GetMapping(PATH)
-    fun authMember(@AuthenticationPrincipal member: AuthMember?): ApiResult<Long?> = ApiResult.ok(member?.id)
+    fun authMember(@AuthenticationPrincipal member: AuthMember): ApiResult<Long> = ApiResult.ok(member.id)
 
     companion object {
         const val PATH = "/test/auth-member"

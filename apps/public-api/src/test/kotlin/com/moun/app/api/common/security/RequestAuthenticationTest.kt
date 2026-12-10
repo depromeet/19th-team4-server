@@ -17,10 +17,7 @@ import javax.crypto.spec.SecretKeySpec
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = ["auth.request-authentication.enabled=true"],
-)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ImportTestcontainers(MySqlTestContainer::class)
 @Import(AuthMemberTestController::class)
 class RequestAuthenticationTest {
@@ -85,6 +82,8 @@ class RequestAuthenticationTest {
     fun `헬스 체크와 Swagger 문서는 토큰 없이 열린다`() {
         assertEquals(200, api.get("/actuator/health").status)
         assertEquals(200, api.get("/v3/api-docs").status)
+        assertEquals(200, api.get("/v3/api-docs/swagger-config").status)
+        assertEquals(200, api.get("/swagger-ui/index.html").status)
     }
 
     @Test
