@@ -103,6 +103,15 @@ class AuthApiTest {
     }
 
     @Test
+    fun `허용한 origin에서만 브라우저가 인증 API를 부를 수 있다`() {
+        val allowed = preflight("http://localhost:3000")
+
+        assertEquals(200, allowed.statusCode())
+        assertEquals("http://localhost:3000", allowed.headers().firstValue("Access-Control-Allow-Origin").orElse(null))
+        assertEquals(403, preflight("https://not-allowed.example").statusCode())
+    }
+
+    @Test
     fun `지원하지 않는 provider나 빠진 필드는 400 INVALID_INPUT이다`() {
         assertError(call("/auth/login", """{"provider":"GOOGLE","code":"c","redirectUri":"r","state":"s"}"""), 400, "INVALID_INPUT")
         assertError(call("/auth/login", """{"provider":"KAKAO","redirectUri":"r","state":"s"}"""), 400, "INVALID_INPUT")
@@ -133,6 +142,16 @@ class AuthApiTest {
             .build()
         val response = client.send(request, HttpResponse.BodyHandlers.ofString())
         return Result(response.statusCode(), jsonMapper.readTree(response.body()), response.body())
+    }
+
+    private fun preflight(origin: String): HttpResponse<String> {
+        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/auth/login"))
+            .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+            .header("Origin", origin)
+            .header("Access-Control-Request-Method", "POST")
+            .header("Access-Control-Request-Headers", "content-type")
+            .build()
+        return client.send(request, HttpResponse.BodyHandlers.ofString())
     }
 
     private fun assertError(result: Result, status: Int, code: String) {
