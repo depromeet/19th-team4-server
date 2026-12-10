@@ -5,6 +5,8 @@ import com.moun.app.support.error.ErrorCode
 import com.moun.app.support.error.ErrorType
 import com.moun.app.support.web.error.ApiErrorResponseWriter
 import com.moun.app.support.web.response.ApiResult
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.servlet.Filter
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -135,4 +137,17 @@ class TestController {
         require(false) { "호출하는 쪽이 지켰어야 할 전제" }
         return ApiResult.ok()
     }
+}
+
+interface DocsTestApiDocs {
+    @Operation(summary = "문서 인터페이스 테스트")
+    @ApiResponse(responseCode = "200", description = "성공")
+    @ApiResponse(responseCode = "400", description = "INVALID_INPUT: id가 양수가 아님")
+    fun docs(id: Long): ApiResult<Long>
+}
+
+@RestController
+class DocsTestController : DocsTestApiDocs {
+    @GetMapping("/test/docs/{id}")
+    override fun docs(@PathVariable @Positive(message = "양수여야 합니다.") id: Long) = ApiResult.ok(id)
 }

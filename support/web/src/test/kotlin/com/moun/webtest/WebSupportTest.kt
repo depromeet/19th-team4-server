@@ -196,6 +196,28 @@ class WebSupportTest {
         assertTrue(result.headers.headers().firstValue("Allow").isPresent)
     }
 
+    // ── Swagger 문서 인터페이스 ──
+
+    @Test
+    fun `문서 인터페이스를 구현한 Controller도 파라미터 제약을 검사한다`() {
+        val invalid = call("GET", "/test/docs/0")
+
+        assertError(invalid, 400, "INVALID_INPUT")
+        assertEquals(listOf("id"), fields(invalid))
+        assertEquals(200, call("GET", "/test/docs/1").status)
+    }
+
+    @Test
+    fun `문서 인터페이스의 설명이 API 문서에 나오고 에러 응답은 ApiErrorResponse 스키마다`() {
+        val operation = call("GET", "/v3/api-docs").body["paths"]["/test/docs/{id}"]["get"]
+
+        assertEquals("문서 인터페이스 테스트", operation["summary"].asString())
+        assertEquals(
+            "#/components/schemas/ApiErrorResponse",
+            operation["responses"]["400"]["content"]["*/*"]["schema"]["\$ref"].asString(),
+        )
+    }
+
     // ── 404, 500 ──
 
     @Test
