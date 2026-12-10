@@ -87,6 +87,17 @@ class RequestAuthenticationTest {
     }
 
     @Test
+    fun `공개 경로는 만료되거나 틀린 토큰이 붙어 와도 열린다`() {
+        val now = Instant.now()
+        val expired = jwtEncoder.encodeToken("7", now.minusSeconds(7200), now.minusSeconds(3600))
+
+        listOf("Bearer $expired", "Bearer not-a-jwt").forEach { authorization ->
+            assertEquals(200, api.get("/actuator/health", authorization).status)
+            assertEquals(200, api.get("/v3/api-docs", authorization).status)
+        }
+    }
+
+    @Test
     fun `Swagger 문서에 AuthMember 파라미터는 나오지 않는다`() {
         val operation = api.get("/v3/api-docs").body["paths"][AuthMemberTestController.PATH]["get"]
 

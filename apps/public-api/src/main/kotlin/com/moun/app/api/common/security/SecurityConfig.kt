@@ -11,6 +11,8 @@ import org.springframework.security.oauth2.server.resource.web.BearerTokenResolv
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
+import org.springframework.security.web.util.matcher.OrRequestMatcher
+import org.springframework.security.web.util.matcher.RequestMatcher
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
@@ -25,7 +27,7 @@ class SecurityConfig {
             .cors {}
             .authorizeHttpRequests { requests ->
                 requests.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                requests.requestMatchers(*PUBLIC_PATHS).permitAll()
+                requests.requestMatchers(publicPaths).permitAll()
                 requests.anyRequest().authenticated()
             }
             .oauth2ResourceServer { resourceServer ->
@@ -42,20 +44,21 @@ class SecurityConfig {
     }
 
     private fun bearerTokenResolver(): BearerTokenResolver {
-        val authPaths = PathPatternRequestMatcher.withDefaults().matcher("/auth/**")
         val delegate = DefaultBearerTokenResolver()
-        // 인증 API는 만료된 Access Token이 붙어 와도 처리해야 하므로 헤더를 읽지 않는다
-        return BearerTokenResolver { request -> if (authPaths.matches(request)) null else delegate.resolve(request) }
+        // 공개 경로는 만료된 Access Token이 붙어 와도 처리해야 하므로 헤더를 읽지 않는다
+        return BearerTokenResolver { request -> if (publicPaths.matches(request)) null else delegate.resolve(request) }
     }
 
     private companion object {
-        val PUBLIC_PATHS = arrayOf(
-            "/auth/**",
-            "/actuator/health/**",
-            "/actuator/prometheus",
-            "/swagger-ui.html",
-            "/swagger-ui/**",
-            "/v3/api-docs/**",
+        val publicPaths: RequestMatcher = OrRequestMatcher(
+            listOf(
+                "/auth/**",
+                "/actuator/health/**",
+                "/actuator/prometheus",
+                "/swagger-ui.html",
+                "/swagger-ui/**",
+                "/v3/api-docs/**",
+            ).map { PathPatternRequestMatcher.withDefaults().matcher(it) },
         )
     }
 }
