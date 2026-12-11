@@ -20,11 +20,11 @@ interface DailyMissionRepository : JpaRepository<DailyMission, Long> {
 
     @Query(
         """
-        select distinct m.missionId from DailyMission m
-        where m.memberId = :memberId and m.missionDate >= :from and m.missionDate < :until
+        select mission.title from DailyMission m join Mission mission on mission.id = m.missionId
+        where m.memberId = :memberId and m.missionDate >= :from and m.missionDate <= :through
         """,
     )
-    fun findRecentMissionIds(memberId: Long, from: LocalDate, until: LocalDate): Set<Long>
+    fun findRecentMissionTitles(memberId: Long, from: LocalDate, through: LocalDate): List<String>
 
     @Modifying
     @Query(

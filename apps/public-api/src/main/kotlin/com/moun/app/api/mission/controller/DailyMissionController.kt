@@ -19,7 +19,7 @@ class DailyMissionController(private val missions: DailyMissionService) {
     @Operation(summary = "오늘의 개운법 상세")
     @ApiResponse(responseCode = "200", description = "오늘의 개운법과 설명")
     @ApiResponse(responseCode = "404", description = "WISH_NOT_FOUND, SAJU_PROFILE_NOT_FOUND")
-    @ApiResponse(responseCode = "500", description = "MISSION_CATALOG_EMPTY, INTERNAL_ERROR")
+    @ApiResponse(responseCode = "500", description = "INTERNAL_ERROR")
     @GetMapping("/today")
     fun today(@AuthenticationPrincipal authMember: AuthMember): ApiResult<DailyMissionResponse> =
         ApiResult.ok(missions.getToday(authMember.id))

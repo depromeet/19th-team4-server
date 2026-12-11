@@ -38,7 +38,7 @@
 
 ### 사주·소원·운세·돌 연동
 
-- 개운법 배정은 현재 사주 프로필의 부족한 오행으로 후보를 고르고, 진행 중인 소원의 오행을 미션돌 지급에 사용한다. 데이터가 없으면 각각 `SAJU_PROFILE_NOT_FOUND`, `WISH_NOT_FOUND`를 반환한다.
+- 홈에서 처음 배정할 때 LLM은 진행 중인 소원의 주춧돌 오행을 바탕으로 이름, 실천 안내, 소요 시간과 추천 시간대를 만든다. 생성한 개운법과 배정을 함께 저장하고, 같은 날 다시 조회하면 저장된 배정을 사용한다. 일러스트 URL은 null이다. 진행 중인 소원이 없으면 `WISH_NOT_FOUND`를 반환한다.
 - 개운법 상세는 배정 날짜의 운세에서 일진, 시간대별 점수와 요약을 가져와 설명을 생성한다.
 - 돌은 `domain.mission.event.DailyMissionCompleted(dailyMissionId, wishId, memberId, element, date)`를 동기 `@EventListener`로 받아 `RECEIVED` 미션돌을 저장한다. 이벤트의 `element`는 주춧돌과 같은 `FiveElement.name`이다. `stone.daily_mission_id` 유일성 제약을 사용하고 리스너는 완료 트랜잭션에 참여한다. `api.composition`은 같은 트랜잭션에서 `StoneMissionService.getByDailyMissionId(dailyMissionId, memberId)`를 호출한다. 조회는 완료 트랜잭션에 참여해야 하며, 결과 조회가 실패하면 완료도 롤백된다. 돌 상세는 `DailyMissionQueryService.getRecord(dailyMissionId, memberId)`의 개운법 이름과 선택 기록을 사용한다.
-- 운영 카탈로그는 기획에서 승인한 이름, 오행, 실천 안내, 소요 시간, 추천 시간대와 일러스트가 확정되면 Flyway 마이그레이션으로 추가한다. 다시 뽑기를 지원하려면 오행마다 활성 항목이 두 개 이상 필요하다. 해당 오행의 활성 항목이 없으면 배정 없이 `MISSION_CATALOG_EMPTY`를 반환한다. 최근 제외 기간은 `mission.recent-exclude-days`로 조정하며 기본값은 7일이다.
+- 다시 뽑기는 하루 한 번 가능하다. 직전 7일에 배정된 제목(교체된 개운법 포함)과 오늘의 기존 제목을 제외한다. LLM은 중복 제목을 최대 세 번까지 시도하며 생성 실패, 형식 오류, 중복 재시도 소진은 `INTERNAL_ERROR`로 처리한다. 배정 생성과 상세 설명은 각각 `fortune.generation-timeout`(기본 15초)을 적용한다.

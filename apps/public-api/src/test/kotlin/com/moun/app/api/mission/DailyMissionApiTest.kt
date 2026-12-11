@@ -3,6 +3,7 @@ package com.moun.app.api.mission
 import com.moun.app.api.auth.service.AccessTokenIssuer
 import com.moun.app.api.mission.service.DailyMissionQueryService
 import com.moun.app.api.mission.service.DailyMissionService
+import com.moun.app.api.mission.service.MissionDraft
 import com.moun.app.api.mission.service.MissionReasons
 import com.moun.app.api.saju.analysis.dto.CalculationResult
 import com.moun.app.api.saju.analysis.dto.PillarResult
@@ -20,7 +21,6 @@ import com.moun.app.domain.mission.entity.Mission
 import com.moun.app.domain.mission.repository.DailyMissionRepository
 import com.moun.app.domain.mission.repository.MissionRecordRepository
 import com.moun.app.domain.mission.repository.MissionRepository
-import com.moun.app.domain.mission.error.MissionErrorCode
 import com.moun.app.domain.saju.calculation.ganji.FiveElement
 import com.moun.app.domain.saju.calculation.ganji.Pillar
 import com.moun.app.domain.saju.calculation.port.DailyFortuneText
@@ -36,7 +36,7 @@ import com.moun.app.domain.wish.entity.Wish
 import com.moun.app.domain.wish.repository.WishRepository
 import com.moun.app.infra.ai.LlmClient
 import com.moun.app.infra.ai.LlmRequest
-import com.moun.app.support.error.DomainException
+import com.moun.app.infra.ai.LlmResponseException
 import com.moun.app.support.testsupport.db.DatabaseCleaner
 import com.moun.app.support.testsupport.db.MySqlTestContainer
 import org.junit.jupiter.api.AfterEach
@@ -54,6 +54,7 @@ import org.springframework.context.annotation.Primary
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.bean.override.convention.TestBean
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.net.URI
@@ -68,13 +69,16 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import javax.sql.DataSource
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -117,80 +121,164 @@ class DailyMissionApiTest {
         saveFortune(date.plusDays(1))
         llm.invalid = false
         llm.calls.set(0)
+        llm.draws.set(0)
+        llm.draft = { request ->
+            MissionDraft("fixture ${request.user.lineSequence().first().trim()}", "실천 안내", 5, "오전")
+        }
+        llm.explain = {}
     }
 
     @AfterEach
     fun cleanup() = DatabaseCleaner(dataSource).clean()
 
     @Test
-    fun `home uses matching fresh catalog and concurrent detail saves one explanation`() {
-        val recent = entry("previous")
-        entry("wrong element", FiveElement.WOOD)
-        entry("inactive", active = false)
-        val expected = entry("fresh")
+    fun `home generates one stored mission and concurrent detail keeps one explanation`() {
+        val recent = entry("지난 개운법")
+        val outsideWindow = entry("책상 정리하기")
         val prior = assignments.save(DailyMission(member.id, wish.id, recent.id, date.minusDays(7), FiveElement.EARTH))
         jdbc.update("UPDATE daily_mission SET status = 'REPLACED' WHERE id = ?", prior.id)
+        assignments.save(DailyMission(member.id, wish.id, outsideWindow.id, date.minusDays(8), FiveElement.EARTH))
+        llm.draft = { request ->
+            assertContains(request.user, "지난 개운법")
+            assertFalse(request.user.contains(outsideWindow.title))
+            assertContains(request.system, "책상에 초록 물건 하나 두기")
+            MissionDraft(outsideWindow.title, "책상 위를 정리해 보세요.", 5, "오전")
+        }
 
         val summaries = together { missions.getOrAssignSummary(member.id, date) }
-        assertEquals(listOf("fresh", "fresh"), summaries.map { it.name })
+        assertEquals(List(2) { outsideWindow.title }, summaries.map { it.name })
         assertEquals(1, summaries.map { it.id }.distinct().size)
         val summary = summaries.first()
         assertEquals(0, llm.calls.get())
-        assertEquals(expected.id, assignments.findById(summary.id).orElseThrow().missionId)
+        assertEquals(3L, catalog.count())
+        assertEquals(3L, assignments.count())
+        val saved = catalog.findById(assignments.findById(summary.id).orElseThrow().missionId).orElseThrow()
+        assertEquals(FiveElement.EARTH, saved.element)
 
+        val draws = llm.draws.get()
+        assertEquals(summary, missions.getOrAssignSummary(member.id, date))
+        assertEquals(draws, llm.draws.get())
         val responses = together { call("/today") }
         responses.forEach {
             assertEquals(200, it.status)
             assertEquals(summary.id, it.data["id"].asLong())
             assertEquals("오늘의 사주 설명", it.data["sajuReason"].asString())
             assertEquals(1, it.data["remainingRedraws"].asInt())
+            assertEquals("EARTH", it.data["element"].asString())
+            assertEquals(5, it.data["durationMinutes"].asInt())
+            assertEquals("오전", it.data["recommendedTime"].asString())
+            assertTrue(it.data["illustrationUrl"].isNull)
         }
-        assertEquals(1, llm.calls.get())
+        assertEquals(responses[0].data, responses[1].data)
+        val explanations = llm.calls.get()
+        assertEquals(responses[0].data, call("/today").data)
+        assertEquals(explanations, llm.calls.get())
     }
 
     @Test
-    fun `redraw falls back to recent candidates and retries original id`() {
-        val first = entry("first")
-        val second = entry("second")
-        assignments.save(DailyMission(member.id, wish.id, first.id, date.minusDays(1), FiveElement.EARTH))
+    fun `redraw rejects normalized recent and previous titles and retries original id`() {
+        val recent = entry("First Action")
+        assignments.save(DailyMission(member.id, wish.id, recent.id, date.minusDays(1), FiveElement.EARTH))
         val original = missions.getOrAssignSummary(member.id, date)
-        assertEquals(second.title, original.name)
+        llm.draft = { request ->
+            assertContains(request.user, recent.title)
+            assertContains(request.user, original.name)
+            MissionDraft("ＦＩＲＳＴ-action!", "실천 안내", 5, "오전")
+        }
+        assertEquals("INTERNAL_ERROR", call("/${original.id}/redraw", post = true).code)
+        assertEquals(4, llm.draws.get())
+        assertEquals(2L, catalog.count())
+        assertEquals(DailyMissionStatus.ASSIGNED, assignments.findById(original.id).orElseThrow().status)
+
+        llm.draft = { MissionDraft(original.name.uppercase(), "실천 안내", 5, "오전") }
+        assertEquals("INTERNAL_ERROR", call("/${original.id}/redraw", post = true).code)
+        assertEquals(7, llm.draws.get())
+        llm.draft = { MissionDraft("새 행동", "실천 안내", 5, "오전") }
 
         val responses = together { call("/${original.id}/redraw", post = true) }
         assertEquals(listOf(200, 200), responses.map { it.status })
         val redrawn = responses.first().data["id"].asLong()
         assertNotEquals(original.id, redrawn)
-        assertEquals(redrawn, responses.last().data["id"].asLong())
+        assertEquals(responses[0].data, responses[1].data)
         assertEquals(2, responses.first().data["drawNo"].asInt())
         assertEquals(0, responses.first().data["remainingRedraws"].asInt())
-        assertEquals("first", responses.first().data["name"].asString())
+        assertEquals("새 행동", responses.first().data["name"].asString())
+        assertEquals(3L, catalog.count())
+        assertEquals(3L, assignments.count())
         assertEquals(DailyMissionStatus.REPLACED, assignments.findById(original.id).orElseThrow().status)
         assertEquals(redrawn, missions.getOrAssignSummary(member.id, date).id)
-        assertEquals(1, llm.calls.get())
         assertEquals("MISSION_REDRAW_NOT_ALLOWED", call("/$redrawn/redraw", post = true).code)
         assertEquals("MISSION_COMPLETE_NOT_ALLOWED", call("/${original.id}/complete", post = true).code)
+        assertEquals(200, call("/$redrawn/complete", post = true).status)
+        assertEquals(redrawn, call("/${original.id}/redraw", post = true).data["id"].asLong())
     }
 
     @Test
-    fun `invalid explanations can be retried and insufficient redraw candidates keep the original`() {
-        entry("only")
+    fun `invalid explanations can be retried without replacing the stored mission`() {
         val id = missions.getOrAssignSummary(member.id, date).id
         llm.invalid = true
 
         assertEquals("INTERNAL_ERROR", call("/today").code)
         assertNull(assignments.findById(id).orElseThrow().sajuReason)
-        assertEquals("MISSION_REDRAW_NOT_ALLOWED", call("/$id/redraw", post = true).code)
         assertEquals(DailyMissionStatus.ASSIGNED, assignments.findById(id).orElseThrow().status)
 
         llm.invalid = false
-        assertEquals(200, call("/today").status)
         assertEquals(id, call("/today").data["id"].asLong())
         assertEquals(2, llm.calls.get())
+        assertEquals(1, llm.draws.get())
+    }
+
+    @Test
+    fun `completion can win while redraw generates without leaving an extra mission`() {
+        val id = missions.getOrAssignSummary(member.id, date).id
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        llm.draft = {
+            started.countDown()
+            assertTrue(release.await(10, TimeUnit.SECONDS))
+            MissionDraft("새 행동", "실천 안내", 5, "오전")
+        }
+        val redraw = CompletableFuture.supplyAsync { call("/$id/redraw", post = true) }
+        try {
+            assertTrue(started.await(10, TimeUnit.SECONDS))
+            assertEquals(200, call("/$id/complete", post = true).status)
+        } finally {
+            release.countDown()
+        }
+
+        assertEquals("MISSION_REDRAW_NOT_ALLOWED", redraw.get(10, TimeUnit.SECONDS).code)
+        assertEquals(1L, catalog.count())
+        assertEquals(1L, assignments.count())
+        assertEquals(1L, stones.count())
+    }
+
+    @Test
+    fun `detail follows a redraw that commits while the first explanation is generating`() {
+        val id = missions.getOrAssignSummary(member.id, date).id
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        llm.explain = { request ->
+            if (request.user.contains("개운법: fixture")) {
+                started.countDown()
+                assertTrue(release.await(10, TimeUnit.SECONDS))
+            }
+        }
+        llm.draft = { MissionDraft("새 행동", "실천 안내", 5, "오전") }
+        val detail = CompletableFuture.supplyAsync { call("/today") }
+        val redraw = try {
+            assertTrue(started.await(10, TimeUnit.SECONDS))
+            call("/$id/redraw", post = true)
+        } finally {
+            release.countDown()
+        }
+        assertEquals(200, redraw.status)
+        assertEquals(redraw.data, detail.get(10, TimeUnit.SECONDS).data)
+        assertNull(assignments.findById(id).orElseThrow().sajuReason)
     }
 
     @Test
     fun `record and synchronous stone roll back together then concurrent retries receive one stone`() {
-        entry("fixture")
+        llm.draft = { MissionDraft("오늘의 행동", "실천 안내", 5, "오전") }
         val id = missions.getOrAssignSummary(member.id, date).id
         doThrow(IllegalStateException("Test stone lookup failure"))
             .`when`(stoneLookup).getByDailyMissionId(id, member.id)
@@ -214,7 +302,7 @@ class DailyMissionApiTest {
         assertEquals("EARTH", reward["element"].asString())
         assertEquals("RECEIVED", reward["status"].asString())
         val record = missionQuery.getRecord(id, member.id)
-        assertEquals("fixture", record.name)
+        assertEquals("오늘의 행동", record.name)
         assertEquals("오늘 실천", record.record)
         assertEquals(1L, stones.count())
         val retry = call("/$id/complete", """{"record":"재시도"}""")
@@ -225,7 +313,6 @@ class DailyMissionApiTest {
 
     @Test
     fun `authentication ownership record validation and Seoul midnight are enforced`() {
-        entry("fixture")
         val id = missions.getOrAssignSummary(member.id, date).id
         val other = members.save(Member())
 
@@ -249,12 +336,17 @@ class DailyMissionApiTest {
     }
 
     @Test
-    fun `empty catalog returns explicit error for home and detail without assigning or calling LLM`() {
-        val error = assertFailsWith<DomainException> { missions.getOrAssignSummary(member.id, date) }
-        assertEquals(MissionErrorCode.MISSION_CATALOG_EMPTY, error.errorCode)
-        assertEquals("MISSION_CATALOG_EMPTY", call("/today").code)
+    fun `malformed output leaves no rows and assignment can be retried`() {
+        llm.draft = { MissionDraft(" ", "실천 안내", 5, "오전") }
+        assertFailsWith<LlmResponseException> { missions.getOrAssignSummary(member.id, date) }
+        assertEquals("INTERNAL_ERROR", call("/today").code)
         assertEquals(0L, assignments.count())
+        assertEquals(0L, catalog.count())
         assertEquals(0, llm.calls.get())
+
+        llm.draft = { MissionDraft("새 행동", "실천 안내", 5, "오전") }
+        assertEquals("새 행동", missions.getOrAssignSummary(member.id, date).name)
+        assertEquals(1L, catalog.count())
     }
 
     private fun saveProfile() {
@@ -280,8 +372,7 @@ class DailyMissionApiTest {
         fortunes.save(DailyFortune(member.id, fortuneDate, "갑자", mapOf("morning" to 70), text, "test:v1"))
     }
 
-    private fun entry(title: String, element: FiveElement = FiveElement.FIRE, active: Boolean = true): Mission =
-        catalog.save(Mission(element, title, "Fixture instructions", isActive = active))
+    private fun entry(title: String): Mission = catalog.save(Mission(FiveElement.EARTH, title, "Fixture instructions"))
 
     private fun call(
         path: String,
@@ -330,10 +421,20 @@ class DailyMissionApiTest {
 
     class TestLlm : LlmClient {
         val calls = AtomicInteger()
+        val draws = AtomicInteger()
+        @Volatile lateinit var draft: (LlmRequest) -> MissionDraft
+        @Volatile var explain: (LlmRequest) -> Unit = {}
         @Volatile var invalid = false
 
         override fun <T : Any> generate(request: LlmRequest, responseType: Class<T>): T {
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive())
+            if (request.purpose == "mission.generation") {
+                draws.incrementAndGet()
+                assertContains(request.user, "(EARTH)")
+                return responseType.cast(draft(request))
+            }
             assertEquals("mission.explanation", request.purpose)
+            explain(request)
             assertContains(request.user, "일진: 갑자")
             assertContains(request.user, "운세 요약: 테스트 운세")
             assertContains(request.user, "소원: 테스트 소원")
