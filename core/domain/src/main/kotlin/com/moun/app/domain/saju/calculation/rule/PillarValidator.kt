@@ -1,6 +1,7 @@
 package com.moun.app.domain.saju.calculation.rule
 
 import com.moun.app.domain.saju.calculation.ganji.BirthInput
+import com.moun.app.domain.saju.calculation.ganji.EarthlyBranch
 import com.moun.app.domain.saju.calculation.ganji.FourPillars
 import com.moun.app.domain.saju.calculation.ganji.Pillar
 import java.time.MonthDay
@@ -25,13 +26,14 @@ object PillarValidator {
             return PillarValidation.Failed(listOf(PillarViolation.HOUR_PRESENCE_MISMATCH))
         }
 
-        // 일주는 달력과 자시 규칙만으로 정해지므로 틀렸으면 코드 값으로 고치고, 아래 검사도 고친 값으로 한다.
-        // 23시 30분 이후 출생은 다음 날 일주라서 시주도 다음 날 일간으로 검사하게 된다.
-        val expectedDay = SajuTables.dayPillar(JasiRule.dayOf(input))
-        val checked = if (pillars.day == expectedDay) pillars else pillars.copy(day = expectedDay)
+        // 일주와 시지는 출생 시각만으로 정해진다. 일주가 틀렸으면 코드 값으로 고치고, 아래 검사도 고친 값으로 한다.
+        // 기준 시각 23시 이후 출생은 다음 날 일주라서 시주도 다음 날 일간으로 검사하게 된다.
+        val expected = expectedDayAndHour(input, pillars)
+        val checked = if (pillars.day == expected.day) pillars else pillars.copy(day = expected.day)
 
         val violations = buildList {
             checked.hour?.let { hour ->
+                if (expected.hourBranch != null && hour.branch != expected.hourBranch) add(PillarViolation.HOUR_BRANCH_MISMATCH)
                 if (hour.stem != SajuTables.hourStem(checked.day.stem, hour.branch)) add(PillarViolation.HOUR_STEM_MISMATCH)
             }
             if (checked.month.stem != SajuTables.monthStem(checked.year.stem, checked.month.branch)) {
@@ -47,6 +49,22 @@ object PillarValidator {
         } else {
             PillarValidation.Failed(violations)
         }
+    }
+
+    private data class DayAndHour(val day: Pillar, val hourBranch: EarthlyBranch?)
+
+    /**
+     * 출생 시각으로 정해지는 일주와 시지. 시각을 모르면 입력한 날짜의 일주이고 시지는 없다.
+     * 서머타임 전환 시각처럼 해석이 둘이면 받은 기둥과 맞는 쪽을, 둘 다 아니면 이른 쪽을 쓴다.
+     */
+    private fun expectedDayAndHour(input: BirthInput, pillars: FourPillars): DayAndHour {
+        val references = JasiRule.referenceTimes(input)
+        if (references.isEmpty()) return DayAndHour(SajuTables.dayPillar(input.solarDate), null)
+
+        val candidates = references.map { DayAndHour(SajuTables.dayPillar(JasiRule.dayOf(it)), JasiRule.hourBranch(it)) }
+        return candidates.firstOrNull { it.day == pillars.day && it.hourBranch == pillars.hour?.branch }
+            ?: candidates.firstOrNull { it.day == pillars.day }
+            ?: candidates.first()
     }
 
     /** 입춘 무렵이 아니면 연주는 달력으로 정해진다. 입춘 전(1월 1일~2월 1일)은 앞 해다. 입춘 무렵이면 null. */
@@ -79,6 +97,9 @@ enum class PillarViolation {
 
     /** 출생 시각이 있는데 시주가 없거나, 출생 시각이 없는데 시주가 있다. */
     HOUR_PRESENCE_MISMATCH,
+
+    /** 시주의 지지가 출생 시각의 시진이 아니다. */
+    HOUR_BRANCH_MISMATCH,
 
     /** 시주의 천간이 시두법에 맞지 않는다. */
     HOUR_STEM_MISMATCH,
