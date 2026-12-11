@@ -8,3 +8,4 @@ spring:
       chat:
         model: ${LLM_MODEL:claude-opus-5-5}
         max-tokens: 8000
+        output-config: ${LLM_EFFORT:low}
