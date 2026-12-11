@@ -12,6 +12,7 @@ import java.time.Duration
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SpringAiLlmClientTest {
@@ -94,6 +95,18 @@ class SpringAiLlmClientTest {
         val error = assertThrows<LlmCallException> { client(model).generate<Answer>(request()) }
 
         assertEquals("test.answer", error.purpose)
+    }
+
+    @Test
+    fun `호출 실패 예외에 제공사 오류 메시지를 원인으로 붙이지 않는다`() {
+        // 제공사 오류 메시지에 사용자 입력이 인용돼도 로그에 남지 않아야 한다
+        val model = FakeChatModel { throw IllegalStateException("invalid request: 1990-06-15 10:00 출생") }
+
+        val error = assertThrows<LlmCallException> { client(model).generate<Answer>(request()) }
+
+        assertNull(error.cause)
+        assertContains(error.message.orEmpty(), "IllegalStateException")
+        assertFalse(error.stackTraceToString().contains("1990-06-15"))
     }
 
     @Test
