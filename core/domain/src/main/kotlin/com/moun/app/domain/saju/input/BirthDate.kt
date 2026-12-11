@@ -12,8 +12,8 @@ data class BirthDate(
     val day: Int,
 ) {
     init {
-        require(month in 1..12) { "월은 1~12입니다: $month" }
-        require(day in 1..31) { "일은 1~31입니다: $day" }
+        require(month in 1..12) { "월은 1~12입니다" }
+        require(day in 1..31) { "일은 1~31입니다" }
     }
 
     /** `yyyy-MM-dd` */

@@ -11,6 +11,7 @@ import java.time.LocalTime
  * 사주를 보려고 입력한 정보. 분석할 때 그대로 저장하고, 가져갈 때 사주 정보로 옮긴다.
  *
  * 만들 때 날짜가 실제로 있는지 검사한다(양력 2월 30일, 음력 작은달의 30일, 그해에 없는 윤달은 거절).
+ * 검사 실패 메시지에는 입력값(이름, 날짜)을 넣지 않는다.
  * 오늘보다 뒤인지는 시계가 필요해서 부르는 쪽이 검사한다.
  *
  * @property leapMonth 음력 윤달이면 true. 양력이면 늘 false다
@@ -38,7 +39,12 @@ data class SajuInput(
             } catch (e: DateTimeException) {
                 throw IllegalArgumentException("없는 양력 날짜입니다")
             }
-            CalendarType.LUNAR -> KoreanLunarCalendar.toSolar(LunarDate(birthDate.year, birthDate.month, birthDate.day, leapMonth))
+            // 음력 변환 예외 메시지에는 날짜가 들어 있어 로그에 남지 않게 바꾼다
+            CalendarType.LUNAR -> try {
+                KoreanLunarCalendar.toSolar(LunarDate(birthDate.year, birthDate.month, birthDate.day, leapMonth))
+            } catch (e: IllegalArgumentException) {
+                throw IllegalArgumentException("없는 음력 날짜입니다")
+            }
         }
     }
 

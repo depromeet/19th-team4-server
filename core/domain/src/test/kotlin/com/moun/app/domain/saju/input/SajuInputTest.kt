@@ -82,4 +82,18 @@ class SajuInputTest {
         assertFalse("김하늘" in text)
         assertFalse("2001" in text)
     }
+
+    @Test
+    fun `검사 실패 메시지에 입력한 날짜가 남지 않는다`() {
+        mapOf(
+            "2024-01-30" to { input(birthDate = "2024-01-30", calendarType = CalendarType.LUNAR) },
+            "2024-02-01" to { input(birthDate = "2024-02-01", calendarType = CalendarType.LUNAR, leapMonth = true) },
+            "2001-13-01" to { input(birthDate = "2001-13-01") },
+            "2001-02-30" to { input(birthDate = "2001-02-30") },
+        ).forEach { (date, make) ->
+            val message = assertThrows<IllegalArgumentException> { make() }.message.orEmpty()
+            val (year, month, day) = date.split("-")
+            assertFalse(year in message || ": $month" in message || ": $day" in message || "-$month-" in message, message)
+        }
+    }
 }
