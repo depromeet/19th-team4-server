@@ -304,7 +304,7 @@ class SajuAnalysisApiTest {
         }
 
         try {
-            assertEquals(202, me("PUT", memberId, body(requestKey = oldKey, name = "느린수정")).status)
+            assertEquals(202, me("PUT", memberId, body(requestKey = oldKey, name = "김느린수정")).status)
             assertTrue(started.await(5, TimeUnit.SECONDS))
             assertEquals(initial, reader.requireByMemberId(memberId).requestKey)
             assertError(me("PUT", otherId, body(requestKey = oldKey)), 404, "SAJU_ANALYSIS_NOT_FOUND")
