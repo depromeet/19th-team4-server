@@ -7,6 +7,7 @@ aws-sdk = "2.59.7"
 archunit = "1.5.1"
 mockk = "1.14.12"
 springdoc = "3.2.0"           # Spring Boot 4.1 기준으로 빌드된 버전
+tyme4j = "1.5.5"              # 사주 엔진(tyme4ts 1.5.5)과 절기 순간이 같은 버전
 
 [libraries]
 # BOM
@@ -41,6 +42,9 @@ spring-ai-client-chat = { module = "org.springframework.ai:spring-ai-client-chat
 
 # AWS (버전은 aws-sdk-bom이 관리)
 aws-sdk-s3 = { module = "software.amazon.awssdk:s3" }
+
+# 절기 계산
+tyme4j = { module = "cn.6tail:tyme4j", version.ref = "tyme4j" }
 
 # Test
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
