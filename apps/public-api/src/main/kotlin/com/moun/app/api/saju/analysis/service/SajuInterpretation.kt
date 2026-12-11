@@ -140,8 +140,14 @@ class SajuInterpretation(
         it.codePointCount(0, it.length) in 1..max
     } ?: false
 
-    // 두 글자 성을 추측하지 않고 검증된 이름을 호칭으로 쓴다.
-    private fun address(name: String): String = "${name}님"
+    private fun address(name: String): String {
+        if (name.any { it in '가'..'힣' } && name.contains(' ')) return "${name.substringAfter(' ')}님"
+        if (name.all { it in '가'..'힣' } && name.length >= 2) {
+            val surnameLength = if (name.length >= 3 && name.take(2) in COMPOUND_SURNAMES) 2 else 1
+            return "${name.drop(surnameLength)}님"
+        }
+        return "당신"
+    }
 
     override fun close() {
         executor.shutdownNow()
@@ -149,6 +155,7 @@ class SajuInterpretation(
 
     private companion object {
         const val PARTS = 5
+        val COMPOUND_SURNAMES = setOf("남궁", "독고", "동방", "망절", "사공", "서문", "선우", "소봉", "어금", "장곡", "제갈", "황목", "황보")
     }
 }
 

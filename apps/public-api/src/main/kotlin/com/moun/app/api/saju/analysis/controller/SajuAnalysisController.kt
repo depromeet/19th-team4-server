@@ -82,5 +82,5 @@ class SajuAnalysisController(
     @GetMapping("/{requestKey}/wish-suggestions")
     fun wishSuggestions(
         @PathVariable @Pattern(regexp = SajuAnalysisRequest.REQUEST_KEY_PATTERN) requestKey: String,
-    ): ApiResult<WishSuggestions> = ApiResult.ok(sajuAnalysisService.wishSuggestions(requestKey))
+    ): ApiResult<WishSuggestions?> = ApiResult.ok(sajuAnalysisService.wishSuggestions(requestKey))
 }

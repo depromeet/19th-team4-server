@@ -47,7 +47,8 @@ class SajuInterpretationTest {
             assertEquals(2, wishes.get())
             assertEquals(6, calls.size)
             calls.forEach { call ->
-                assertTrue(call.user.contains("김하늘님"))
+                assertTrue(call.user.contains("하늘님"))
+                assertFalse(call.user.contains("김하늘"))
                 assertFalse(call.user.contains("birthDate"))
                 assertFalse(call.user.contains("birthTime"))
             }

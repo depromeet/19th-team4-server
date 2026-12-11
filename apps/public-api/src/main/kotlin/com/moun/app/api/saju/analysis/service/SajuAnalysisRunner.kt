@@ -66,7 +66,7 @@ class SajuAnalysisRunner(
         } catch (e: TimeoutException) {
             throw TimeoutException("사주 분석이 ${properties.timeout.toSeconds()}초 안에 끝나지 않았습니다")
         } catch (e: ExecutionException) {
-            throw e.cause ?: e
+            throw (e.cause as? Exception) ?: e
         } finally {
             future.cancel(true)
         }
