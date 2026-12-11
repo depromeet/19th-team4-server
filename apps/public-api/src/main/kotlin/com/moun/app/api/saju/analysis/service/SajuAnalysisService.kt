@@ -3,6 +3,7 @@ package com.moun.app.api.saju.analysis.service
 import com.moun.app.api.saju.analysis.config.SajuAnalysisProperties
 import com.moun.app.api.saju.analysis.dto.SajuAnalysisResult
 import com.moun.app.api.saju.analysis.dto.SajuAnalysisView
+import com.moun.app.api.saju.analysis.dto.WishSuggestions
 import com.moun.app.domain.saju.entity.AnalysisStatus
 import com.moun.app.domain.saju.entity.SajuAnalysis
 import com.moun.app.domain.saju.error.SajuErrorCode
@@ -56,6 +57,14 @@ class SajuAnalysisService(
     }
 
     fun get(requestKey: String): SajuAnalysisView = findVisible(requestKey).toView()
+
+    fun wishSuggestions(requestKey: String): WishSuggestions? {
+        val analysis = findVisible(requestKey)
+        if (analysis.status != AnalysisStatus.COMPLETED) {
+            throw DomainException(SajuErrorCode.SAJU_ANALYSIS_NOT_COMPLETED)
+        }
+        return analysis.toView().result?.wishSuggestions
+    }
 
     /** @return 이 요청이 만들었으면 true, 같은 키로 동시에 온 다른 요청이 먼저 만들었으면 false */
     private fun create(requestKey: String, input: SajuInput, concernCategory: ConcernCategory?): Boolean =

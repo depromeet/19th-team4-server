@@ -1,5 +1,6 @@
 package com.moun.app.api.saju.analysis
 
+import com.moun.app.infra.ai.LlmClient
 import com.moun.app.domain.saju.calculation.ganji.FourPillars
 import com.moun.app.domain.saju.calculation.port.FlowScoreCalculator
 import com.moun.app.domain.saju.calculation.port.YearFlow
@@ -48,6 +49,9 @@ class SajuAnalysisApiTest {
     // API 키가 있는 환경에서도 실제 LLM을 부르지 않게 흐름 계산을 바꾼다
     @TestBean(name = "llmFlowScoreCalculator", methodName = "fakeFlowScoreCalculator")
     private lateinit var flowScoreCalculator: FlowScoreCalculator
+
+    @TestBean(name = "springAiLlmClient", methodName = "fakeInterpretationClient")
+    private lateinit var llmClient: LlmClient
 
     private val client = HttpClient.newHttpClient()
 
@@ -102,6 +106,28 @@ class SajuAnalysisApiTest {
 
         assertEquals("COMPLETED", done.body["data"]["status"].asString(), done.raw)
         assertEquals("fake-flow:v1", done.body["data"]["result"]["calculation"]["engines"]["flow"].asString())
+    }
+
+    @Test
+    fun `추천 소원은 완료 결과와 같고 예전 계산 결과도 조회할 수 있다`() {
+        val legacy = get("${completedAnalysis()}/wish-suggestions")
+        assertEquals(200, legacy.status, legacy.raw)
+        assertTrue(legacy.body["data"].isNull)
+
+        val key = UUID.randomUUID().toString()
+        assertEquals(202, post(body(requestKey = key)).status)
+        val finished = generateSequence { get(key) }
+            .onEach { Thread.sleep(20) }
+            .take(100)
+            .first { it.body["data"]["status"].asString() != "PENDING" }
+        val result = finished.body["data"]["result"]
+        assertEquals(5, result["cards"].size(), finished.raw)
+        assertTrue(result["gem"]["title"].asString().endsWith("의 돌"))
+        val suggestions = get("$key/wish-suggestions")
+        assertEquals(200, suggestions.status, suggestions.raw)
+        assertEquals(result["wishSuggestions"], suggestions.body["data"])
+        assertEquals(3, suggestions.body["data"]["main"].size())
+        assertEquals(3, suggestions.body["data"]["more"].size())
     }
 
     @Test
@@ -197,6 +223,9 @@ class SajuAnalysisApiTest {
     }
 
     companion object {
+        @JvmStatic
+        fun fakeInterpretationClient(): LlmClient = FakeInterpretationClient()
+
         @JvmStatic
         fun fakeFlowScoreCalculator(): FlowScoreCalculator = object : FlowScoreCalculator {
             override val engineId = "fake-flow:v1"

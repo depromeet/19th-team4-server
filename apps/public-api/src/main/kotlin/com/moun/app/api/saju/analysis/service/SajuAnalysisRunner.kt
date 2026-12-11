@@ -2,7 +2,6 @@ package com.moun.app.api.saju.analysis.service
 
 import com.moun.app.api.saju.analysis.config.SajuAnalysisProperties
 import com.moun.app.api.saju.analysis.dto.CalculationResult
-import com.moun.app.api.saju.analysis.dto.SajuAnalysisResult
 import com.moun.app.api.saju.calculation.SajuCalculation
 import com.moun.app.domain.saju.repository.SajuAnalysisRepository
 import org.slf4j.LoggerFactory
@@ -29,25 +28,34 @@ class SajuAnalysisRunner(
     private val properties: SajuAnalysisProperties,
     private val clock: Clock,
     private val jsonMapper: JsonMapper,
+    private val interpretation: SajuInterpretation,
 ) : AutoCloseable {
     // 제한 시간을 넘기면 기다리기를 멈추고 끊을 수 있도록 계산은 따로 돌린다
     private val calculationThreads: ExecutorService = Executors.newVirtualThreadPerTaskExecutor()
 
     fun run(id: Long, attempt: Int) {
-        val deadline = System.nanoTime() + properties.timeout.toNanos()
+        val started = System.nanoTime()
+        val deadline = started + properties.timeout.toNanos()
         try {
             val analysis = repository.findById(id).orElseThrow()
             val birth = analysis.inputSnapshot.toInput().toBirthInput()
             val chart = withinDeadline(deadline) { calculation.chart(birth, analysis.targetYear) }
 
-            val result = jsonMapper.writeValueAsString(SajuAnalysisResult(CalculationResult.of(chart)))
+            val interpreted = interpretation.generate(
+                CalculationResult.of(chart), analysis.inputSnapshot.name, analysis.concernCategory, deadline,
+            )
+            val result = jsonMapper.writeValueAsString(interpreted)
+            if (System.nanoTime() - deadline >= 0) throw TimeoutException()
             if (repository.complete(id, attempt, result, now()) == 0) {
                 log.info("사주 분석이 다른 실행으로 넘어가 결과를 쓰지 않습니다: id={}, attempt={}", id, attempt)
             }
         } catch (e: Exception) {
-            // 입력값이 남지 않도록 예외 종류와 메시지만 남긴다. 계산 예외 메시지에는 생년월일이 없다
-            log.warn("사주 분석 실패: id={}, attempt={}, error={}: {}", id, attempt, e.javaClass.simpleName, e.message)
+            log.warn("사주 분석 실패: id={}, attempt={}, error={}", id, attempt, e.javaClass.simpleName)
             repository.fail(id, attempt, now())
+            if (e is InterruptedException) Thread.currentThread().interrupt()
+        } finally {
+            log.info("사주 분석 실행 시간: id={}, attempt={}, elapsedMs={}",
+                id, attempt, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started))
         }
     }
 
@@ -56,10 +64,11 @@ class SajuAnalysisRunner(
         return try {
             future.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)
         } catch (e: TimeoutException) {
-            future.cancel(true)
             throw TimeoutException("사주 분석이 ${properties.timeout.toSeconds()}초 안에 끝나지 않았습니다")
         } catch (e: ExecutionException) {
             throw e.cause ?: e
+        } finally {
+            future.cancel(true)
         }
     }
 
