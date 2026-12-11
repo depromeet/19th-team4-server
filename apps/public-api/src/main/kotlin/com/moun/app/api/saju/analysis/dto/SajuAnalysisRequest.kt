@@ -19,7 +19,7 @@ class SajuAnalysisRequest(
     @field:Schema(description = "프론트가 만든 UUID. 같은 요청을 다시 보낼 때 같은 값을 쓴다", example = "3f2b6a1e-8c4d-4b7a-9e2f-1a2b3c4d5e6f")
     @field:Pattern(regexp = REQUEST_KEY_PATTERN)
     val requestKey: String,
-    @field:Schema(description = "앞뒤 공백을 빼고 1~10자", example = "김하늘")
+    @field:Schema(description = "앞뒤 공백을 빼고 1~10자. 한글(완성형)과 영문만, 공백은 단어 사이에 하나씩", example = "김하늘")
     @field:NotBlank
     val name: String,
     val gender: Gender,

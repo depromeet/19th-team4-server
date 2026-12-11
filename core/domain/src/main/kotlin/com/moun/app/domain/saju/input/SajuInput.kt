@@ -29,7 +29,7 @@ data class SajuInput(
     val solarBirthDate: LocalDate
 
     init {
-        require(name.isNotBlank() && name == name.trim()) { "이름은 비어 있거나 앞뒤에 공백이 있으면 안 됩니다" }
+        require(NAME_PATTERN.matches(name)) { "이름은 한글(완성형)과 영문만 쓰고, 공백은 단어 사이에 하나씩만 둘 수 있습니다" }
         require(name.length <= NAME_MAX_LENGTH) { "이름은 ${NAME_MAX_LENGTH}자 이하입니다" }
         require(calendarType == CalendarType.LUNAR || !leapMonth) { "윤달은 음력일 때만 고를 수 있습니다" }
         require(birthDate.year >= MIN_YEAR) { "생년은 ${MIN_YEAR}년부터입니다" }
@@ -56,6 +56,9 @@ data class SajuInput(
 
     companion object {
         const val NAME_MAX_LENGTH = 10
+
+        /** 한글 완성형과 영문으로 된 단어를 공백 하나로 잇는다. 숫자, 특수문자, 이모지, 자음·모음만 있는 글자는 받지 않는다 */
+        private val NAME_PATTERN = Regex("""[가-힣A-Za-z]+( [가-힣A-Za-z]+)*""")
 
         /** 음력 데이터가 1900년부터 있어 양력도 같은 해부터 받는다 */
         const val MIN_YEAR = KoreanLunarCalendar.MIN_YEAR

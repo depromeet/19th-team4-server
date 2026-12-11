@@ -136,6 +136,7 @@ class SajuAnalysisApiTest {
             body(birthDate = "2024-01-30", calendarType = "LUNAR"),
             body(leapMonth = true),
             body(name = "가나다라마바사아자차카"),
+            body(name = "하늘1"),
             body(birthDate = "1899-12-31"),
             body(birthDate = "2999-01-01"),
         ).forEach { json -> assertError(post(json), 400, "INVALID_INPUT") }

@@ -38,7 +38,7 @@ class SajuAnalysisController(
     @ApiResponse(responseCode = "200", description = "이미 끝났거나(COMPLETED, result 포함) 실패함(FAILED)")
     @ApiResponse(
         responseCode = "400",
-        description = "INVALID_INPUT: 필수 값이 없거나 형식이 다름, 없는 날짜, 1900년 전이나 오늘 뒤의 생년월일, 양력인데 윤달, 이름이 10자 넘음",
+        description = "INVALID_INPUT: 필수 값이 없거나 형식이 다름, 없는 날짜, 1900년 전이나 오늘 뒤의 생년월일, 양력인데 윤달, 이름이 10자를 넘거나 한글·영문 외 문자가 있음",
         content = [Content(schema = Schema(implementation = ApiErrorResponse::class))],
     )
     @ApiResponse(

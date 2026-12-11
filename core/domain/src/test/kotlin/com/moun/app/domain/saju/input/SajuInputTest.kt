@@ -76,6 +76,14 @@ class SajuInputTest {
     }
 
     @Test
+    fun `이름은 한글과 영문만 쓰고 단어 사이 공백 하나를 허용한다`() {
+        listOf("김하늘", "Sky", "Kim Haneul", "김 하늘").forEach { input(name = it) }
+        listOf("하늘1", "하늘!", "하늘😀", "ㅎㅏ늘", "Kim  Haneul", "김하늘 ", "하늘_").forEach {
+            assertThrows<IllegalArgumentException>(it) { input(name = it) }
+        }
+    }
+
+    @Test
     fun `로그에 이름과 생년월일이 남지 않는다`() {
         val text = input().toString()
 
