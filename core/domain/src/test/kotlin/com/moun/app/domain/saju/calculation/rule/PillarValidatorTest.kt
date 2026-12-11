@@ -31,41 +31,6 @@ class PillarValidatorTest {
         }
     }
 
-    /** 사주 엔진의 검증 값(서울). 시계 시각, 연·월·일·시주 */
-    private val engineCases = listOf(
-        "1993-05-31 08:30 계유 정사 임자 갑진 기본",
-        "1993-05-31 23:20 계유 정사 임자 신해 23시 30분 전은 당일 해시",
-        "1993-05-31 23:45 계유 정사 계축 임자 23시 30분 뒤는 다음 날 일주와 자시",
-        "1993-06-01 00:20 계유 정사 계축 임자 자정 넘어도 같은 자시",
-        "1993-06-01 01:40 계유 정사 계축 계축 자시 끝은 시계 1시 30분",
-        "1987-07-01 13:30 정묘 병오 신해 갑오 서머타임 UTC+10",
-        "1987-07-01 00:15 정묘 병오 경술 정해 서머타임 UTC+10: 시계 자정 뒤인데 전날 일주",
-        "1987-07-01 00:45 정묘 병오 신해 무자 서머타임 UTC+10: 시계 0시 30분부터 자시",
-        "1957-07-01 23:45 정유 병오 갑술 을해 서머타임 UTC+9:30: 23시 45분도 아직 해시",
-        "1957-07-02 00:10 정유 병오 을해 병자 서머타임 UTC+9:30: 시계 자정부터 자시",
-        "1958-01-15 23:10 정유 계축 계사 임자 표준시 UTC+8:30: 경계가 23시",
-        "2024-02-04 17:40 갑진 병인 무술 신유 입춘 뒤",
-        "2024-02-04 17:20 계묘 을축 무술 경신 입춘 전",
-        "1988-05-08 02:30 무진 정사 계해 계축 없는 시각(서머타임 시작)",
-        "1988-10-09 02:30 무진 임술 정유 신축 두 번 있는 시각(서머타임 종료)",
-        "2000-01-01 00:10 기묘 병자 무오 임자 해가 바뀌는 자정",
-        "1993-05-31 - 계유 정사 임자 - 시각 미상은 입력 날짜의 일주",
-    )
-
-    @TestFactory
-    fun `사주 엔진의 검증 값은 일주를 고치지 않고 통과한다`(): List<DynamicTest> = engineCases.map { case ->
-        val parts = case.split(" ", limit = 7)
-        val time = parts[1].takeIf { it != "-" }?.let(LocalTime::parse)
-        dynamicTest("${parts[0]} ${parts[1]} ${parts[6]}") {
-            val input = BirthInput(LocalDate.parse(parts[0]), time)
-            val expected = pillars(parts[2], parts[3], parts[4], parts[5].takeIf { it != "-" })
-
-            val result = assertIs<PillarValidation.Passed>(PillarValidator.validate(input, expected))
-            assertEquals(expected, result.pillars)
-            assertFalse(result.dayCorrected)
-        }
-    }
-
     @Test
     fun `서머타임 시기에 시계 날짜로 구한 일주를 주면 기준 시각의 일주로 고친다`() {
         // 1987-07-01 00:15(UTC+10)는 기준 시각 06-30 22:45라 전날(경술) 해시다

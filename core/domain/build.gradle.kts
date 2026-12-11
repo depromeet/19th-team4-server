@@ -6,6 +6,7 @@ plugins {
 dependencies {
     api(project(":support:error"))
     api(libs.spring.boot.starter.data.jpa)
+    implementation(libs.tyme4j)
     runtimeOnly(libs.mysql.connector)
     runtimeOnly(libs.spring.boot.starter.flyway)
     runtimeOnly(libs.flyway.mysql)

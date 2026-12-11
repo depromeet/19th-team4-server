@@ -2,8 +2,10 @@ package com.moun.app.domain.saju.calculation.rule
 
 import com.moun.app.domain.saju.calculation.ganji.BirthInput
 import com.moun.app.domain.saju.calculation.ganji.EarthlyBranch
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -28,19 +30,27 @@ object JasiRule {
     private const val NEXT_DAY_HOUR = 23
 
     /**
-     * 출생 시각의 기준 시각. 시각을 모르면 비어 있다.
+     * 시계 시각이 가리키는 순간(UTC).
      *
      * 서머타임이 시작되는 날의 빈 시각과 끝나는 날의 두 번 있는 시각은 해석이 둘이라 둘 다 돌려준다(이른 순).
      */
-    fun referenceTimes(input: BirthInput): List<LocalDateTime> {
-        val time = input.birthTime ?: return emptyList()
-        val clock = LocalDateTime.of(input.solarDate, time)
+    fun instantsOf(date: LocalDate, time: LocalTime): List<Instant> {
+        val clock = LocalDateTime.of(date, time)
         val rules = CLOCK_ZONE.rules
         val offsets = rules.getValidOffsets(clock).ifEmpty {
             val transition = rules.getTransition(clock)
             listOf(transition.offsetBefore, transition.offsetAfter)
         }
-        return offsets.map { LocalDateTime.ofInstant(clock.toInstant(it), REFERENCE_OFFSET) }.distinct().sorted()
+        return offsets.map { clock.toInstant(it) }.distinct().sorted()
+    }
+
+    /** 순간의 기준 시각 */
+    fun referenceTime(instant: Instant): LocalDateTime = LocalDateTime.ofInstant(instant, REFERENCE_OFFSET)
+
+    /** 출생 시각의 기준 시각(이른 순). 시각을 모르면 비어 있다. 해석이 둘이면 둘 다다 */
+    fun referenceTimes(input: BirthInput): List<LocalDateTime> {
+        val time = input.birthTime ?: return emptyList()
+        return instantsOf(input.solarDate, time).map(::referenceTime)
     }
 
     /** 기준 시각이 속한 일주의 날짜 */
