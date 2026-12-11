@@ -1,0 +1,72 @@
+package com.moun.app.api.saju.analysis.controller
+
+import com.moun.app.api.saju.analysis.dto.SajuAnalysisRequest
+import com.moun.app.api.saju.analysis.dto.SajuAnalysisResponse
+import com.moun.app.api.saju.analysis.service.SajuAnalysisService
+import com.moun.app.domain.saju.entity.AnalysisStatus
+import com.moun.app.support.web.error.ApiErrorResponse
+import com.moun.app.support.web.response.ApiResult
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import io.swagger.v3.oas.annotations.security.SecurityRequirements
+import io.swagger.v3.oas.annotations.tags.Tag
+import jakarta.validation.Valid
+import jakarta.validation.constraints.Pattern
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+
+@Tag(name = "사주 분석")
+@SecurityRequirements
+@RestController
+@RequestMapping("/saju/analyses")
+class SajuAnalysisController(
+    private val sajuAnalysisService: SajuAnalysisService,
+) {
+    @Operation(
+        summary = "사주 분석 요청",
+        description = "로그인 없이 부른다. 새 requestKey면 분석을 시작하고, 같은 requestKey면 새로 만들지 않고 지금 상태를 준다. " +
+            "실패했거나 멈춘 분석은 같은 requestKey로 다시 요청하면 처음 보낸 입력으로 다시 시작한다. " +
+            "입력을 바꾸려면 새 requestKey를 만든다.",
+    )
+    @ApiResponse(responseCode = "202", description = "분석 중(PENDING). GET으로 1~2초마다 조회한다")
+    @ApiResponse(responseCode = "200", description = "이미 끝났거나(COMPLETED, result 포함) 실패함(FAILED)")
+    @ApiResponse(
+        responseCode = "400",
+        description = "INVALID_INPUT: 필수 값이 없거나 형식이 다름, 없는 날짜, 1900년 전이나 오늘 뒤의 생년월일, 양력인데 윤달, 이름이 10자 넘음",
+        content = [Content(schema = Schema(implementation = ApiErrorResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "SAJU_ANALYSIS_NOT_FOUND: 회원이 이미 가져간 분석",
+        content = [Content(schema = Schema(implementation = ApiErrorResponse::class))],
+    )
+    @PostMapping
+    fun request(@Valid @RequestBody request: SajuAnalysisRequest): ApiResult<SajuAnalysisResponse> {
+        val view = sajuAnalysisService.request(request.requestKey, request.toInput(), request.concernCategory)
+        val body = SajuAnalysisResponse.of(view)
+        return if (view.status == AnalysisStatus.PENDING) ApiResult.accepted(body) else ApiResult.ok(body)
+    }
+
+    @Operation(summary = "사주 분석 조회", description = "로그인 없이 부른다. 지금 상태와, 끝났으면 결과를 준다.")
+    @ApiResponse(responseCode = "200", description = "조회 성공")
+    @ApiResponse(
+        responseCode = "400",
+        description = "INVALID_INPUT: requestKey가 UUID 형식이 아님",
+        content = [Content(schema = Schema(implementation = ApiErrorResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "SAJU_ANALYSIS_NOT_FOUND: 없는 requestKey이거나 회원이 이미 가져간 분석",
+        content = [Content(schema = Schema(implementation = ApiErrorResponse::class))],
+    )
+    @GetMapping("/{requestKey}")
+    fun get(
+        @PathVariable @Pattern(regexp = SajuAnalysisRequest.REQUEST_KEY_PATTERN) requestKey: String,
+    ): ApiResult<SajuAnalysisResponse> = ApiResult.ok(SajuAnalysisResponse.of(sajuAnalysisService.get(requestKey)))
+}
