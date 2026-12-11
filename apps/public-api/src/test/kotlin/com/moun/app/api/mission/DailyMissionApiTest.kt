@@ -1,33 +1,49 @@
 package com.moun.app.api.mission
 
 import com.moun.app.api.auth.service.AccessTokenIssuer
-import com.moun.app.api.composition.mission.MissionStoneReader
-import com.moun.app.api.composition.mission.MissionStoneResponse
 import com.moun.app.api.mission.service.DailyMissionQueryService
 import com.moun.app.api.mission.service.DailyMissionService
-import com.moun.app.api.mission.service.MissionFortune
-import com.moun.app.api.mission.service.MissionFortuneReader
 import com.moun.app.api.mission.service.MissionReasons
-import com.moun.app.api.mission.service.MissionSajuReader
-import com.moun.app.api.mission.service.MissionWish
-import com.moun.app.api.mission.service.MissionWishReader
+import com.moun.app.api.saju.analysis.dto.CalculationResult
+import com.moun.app.api.saju.analysis.dto.PillarResult
+import com.moun.app.api.saju.analysis.dto.PillarsResult
+import com.moun.app.api.saju.analysis.dto.SajuAnalysisResult
+import com.moun.app.api.saju.analysis.dto.YearFlowResult
+import com.moun.app.api.stone.service.StoneMissionService
+import com.moun.app.domain.fortune.entity.DailyFortune
+import com.moun.app.domain.fortune.repository.DailyFortuneRepository
 import com.moun.app.domain.member.entity.Member
 import com.moun.app.domain.member.repository.MemberRepository
 import com.moun.app.domain.mission.entity.DailyMission
 import com.moun.app.domain.mission.entity.DailyMissionStatus
 import com.moun.app.domain.mission.entity.Mission
-import com.moun.app.domain.mission.event.DailyMissionCompleted
 import com.moun.app.domain.mission.repository.DailyMissionRepository
 import com.moun.app.domain.mission.repository.MissionRecordRepository
 import com.moun.app.domain.mission.repository.MissionRepository
+import com.moun.app.domain.mission.error.MissionErrorCode
 import com.moun.app.domain.saju.calculation.ganji.FiveElement
+import com.moun.app.domain.saju.calculation.ganji.Pillar
+import com.moun.app.domain.saju.calculation.port.DailyFortuneText
+import com.moun.app.domain.saju.entity.SajuAnalysis
+import com.moun.app.domain.saju.entity.SajuProfile
+import com.moun.app.domain.saju.input.CalendarType
+import com.moun.app.domain.saju.input.Gender
+import com.moun.app.domain.saju.input.SajuInputSnapshot
+import com.moun.app.domain.saju.repository.SajuAnalysisRepository
+import com.moun.app.domain.saju.repository.SajuProfileRepository
+import com.moun.app.domain.stone.repository.StoneRepository
+import com.moun.app.domain.wish.entity.Wish
+import com.moun.app.domain.wish.repository.WishRepository
 import com.moun.app.infra.ai.LlmClient
 import com.moun.app.infra.ai.LlmRequest
+import com.moun.app.support.error.DomainException
 import com.moun.app.support.testsupport.db.DatabaseCleaner
 import com.moun.app.support.testsupport.db.MySqlTestContainer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.doThrow
+import org.mockito.Mockito.reset
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
@@ -35,10 +51,9 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.boot.testcontainers.context.ImportTestcontainers
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Primary
-import org.springframework.context.event.EventListener
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.bean.override.convention.TestBean
-import org.springframework.transaction.support.TransactionSynchronizationManager
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.net.URI
@@ -48,13 +63,17 @@ import java.net.http.HttpResponse
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import javax.sql.DataSource
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -74,30 +93,28 @@ class DailyMissionApiTest {
     @Autowired private lateinit var jdbc: JdbcTemplate
     @Autowired private lateinit var dataSource: DataSource
     @Autowired private lateinit var clock: MissionClock
-    @Autowired private lateinit var stone: TestStone
+    @Autowired private lateinit var stones: StoneRepository
+    @Autowired private lateinit var wishes: WishRepository
+    @Autowired private lateinit var analyses: SajuAnalysisRepository
+    @Autowired private lateinit var profiles: SajuProfileRepository
+    @Autowired private lateinit var fortunes: DailyFortuneRepository
+    @MockitoSpyBean private lateinit var stoneLookup: StoneMissionService
     @TestBean(methodName = "missionLlm") private lateinit var llmClient: LlmClient
 
     private val http = HttpClient.newHttpClient()
     private val date = LocalDate.of(2026, 12, 12)
     private lateinit var member: Member
+    private lateinit var wish: Wish
     private val llm get() = llmClient as TestLlm
 
     @BeforeEach
     fun setup() {
-        jdbc.execute(
-            """
-            CREATE TABLE IF NOT EXISTS mission_test_stone (
-                daily_mission_id BIGINT PRIMARY KEY,
-                wish_id BIGINT NOT NULL,
-                member_id BIGINT NOT NULL,
-                element VARCHAR(16) NOT NULL,
-                stone_date DATE NOT NULL
-            )
-            """.trimIndent(),
-        )
-        member = members.save(Member())
         clock.now = Instant.parse("2026-12-11T15:00:00Z")
-        stone.fail = false
+        member = members.save(Member())
+        wish = wishes.save(Wish(member.id, "테스트 소원", date.minusDays(1), FiveElement.EARTH))
+        saveProfile()
+        saveFortune(date)
+        saveFortune(date.plusDays(1))
         llm.invalid = false
         llm.calls.set(0)
     }
@@ -111,7 +128,7 @@ class DailyMissionApiTest {
         entry("wrong element", FiveElement.WOOD)
         entry("inactive", active = false)
         val expected = entry("fresh")
-        val prior = assignments.save(DailyMission(member.id, WISH_ID, recent.id, date.minusDays(7), FiveElement.EARTH))
+        val prior = assignments.save(DailyMission(member.id, wish.id, recent.id, date.minusDays(7), FiveElement.EARTH))
         jdbc.update("UPDATE daily_mission SET status = 'REPLACED' WHERE id = ?", prior.id)
 
         val summaries = together { missions.getOrAssignSummary(member.id, date) }
@@ -135,7 +152,7 @@ class DailyMissionApiTest {
     fun `redraw falls back to recent candidates and retries original id`() {
         val first = entry("first")
         val second = entry("second")
-        assignments.save(DailyMission(member.id, WISH_ID, first.id, date.minusDays(1), FiveElement.EARTH))
+        assignments.save(DailyMission(member.id, wish.id, first.id, date.minusDays(1), FiveElement.EARTH))
         val original = missions.getOrAssignSummary(member.id, date)
         assertEquals(second.title, original.name)
 
@@ -175,24 +192,34 @@ class DailyMissionApiTest {
     fun `record and synchronous stone roll back together then concurrent retries receive one stone`() {
         entry("fixture")
         val id = missions.getOrAssignSummary(member.id, date).id
-        stone.fail = true
+        doThrow(IllegalStateException("Test stone lookup failure"))
+            .`when`(stoneLookup).getByDailyMissionId(id, member.id)
 
         assertEquals("INTERNAL_ERROR", call("/$id/complete", """{"record":"오늘 실천"}""").code)
         assertEquals(DailyMissionStatus.ASSIGNED, assignments.findById(id).orElseThrow().status)
         assertNull(records.findByDailyMissionId(id))
-        assertEquals(0, stone.count())
+        assertEquals(0L, stones.count())
 
-        stone.fail = false
+        reset(stoneLookup)
         val responses = together { call("/$id/complete", """{"record":"오늘 실천"}""") }
         assertEquals(listOf(200, 200), responses.map { it.status })
         assertEquals(responses[0].data, responses[1].data)
-        assertEquals("EARTH", responses.first().data["element"].asString())
-        assertEquals("RECEIVED", responses.first().data["status"].asString())
+        val reward = responses.first().data
+        val storedStone = assertNotNull(stones.findByDailyMissionIdAndMemberId(id, member.id))
+        assertEquals(storedStone.id, reward["id"].asLong())
+        assertEquals(id, reward["dailyMissionId"].asLong())
+        assertEquals(wish.id, reward["wishId"].asLong())
+        assertEquals(date.toString(), reward["stoneDate"].asString())
+        assertEquals("MISSION", reward["type"].asString())
+        assertEquals("EARTH", reward["element"].asString())
+        assertEquals("RECEIVED", reward["status"].asString())
         val record = missionQuery.getRecord(id, member.id)
         assertEquals("fixture", record.name)
         assertEquals("오늘 실천", record.record)
-        assertEquals(1, stone.count())
-        assertEquals(200, call("/$id/complete", """{"record":"재시도"}""").status)
+        assertEquals(1L, stones.count())
+        val retry = call("/$id/complete", """{"record":"재시도"}""")
+        assertEquals(200, retry.status)
+        assertEquals(reward, retry.data)
         assertEquals("오늘 실천", records.findByDailyMissionId(id)?.content)
     }
 
@@ -211,7 +238,7 @@ class DailyMissionApiTest {
         clock.now = Instant.parse("2026-12-12T15:00:00Z")
         assertEquals("MISSION_NOT_TODAY", call("/$id/redraw", post = true).code)
         assertEquals("MISSION_NOT_TODAY", call("/$id/complete", post = true).code)
-        assertEquals(0, stone.count())
+        assertEquals(0L, stones.count())
 
         val today = call("/today")
         assertEquals(200, today.status)
@@ -222,9 +249,35 @@ class DailyMissionApiTest {
     }
 
     @Test
-    fun `empty catalog returns explicit error and leaves no assignment`() {
+    fun `empty catalog returns explicit error for home and detail without assigning or calling LLM`() {
+        val error = assertFailsWith<DomainException> { missions.getOrAssignSummary(member.id, date) }
+        assertEquals(MissionErrorCode.MISSION_CATALOG_EMPTY, error.errorCode)
         assertEquals("MISSION_CATALOG_EMPTY", call("/today").code)
         assertEquals(0L, assignments.count())
+        assertEquals(0, llm.calls.get())
+    }
+
+    private fun saveProfile() {
+        val now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)
+        val input = SajuInputSnapshot("김하늘", Gender.FEMALE, "2001-01-18", CalendarType.SOLAR, false, null)
+        val analysis = analyses.save(SajuAnalysis(UUID.randomUUID().toString(), null, 2026, input, now, memberId = member.id))
+        val pillar = Pillar.parse("갑자")
+        val value = PillarResult.of(pillar)
+        val result = SajuAnalysisResult(
+            CalculationResult(
+                emptyMap(), PillarsResult(value, value, value, null), pillar.stem,
+                mapOf(FiveElement.WOOD to 3, FiveElement.WATER to 3), FiveElement.FIRE,
+                YearFlowResult(2025, 50, List(12) { 50 }, 1, 1),
+                YearFlowResult(2026, 50, List(12) { 50 }, 1, 1),
+            ),
+        )
+        assertEquals(1, analyses.complete(analysis.id, analysis.attempt, mapper.writeValueAsString(result), now))
+        profiles.save(SajuProfile(member.id, analysis.id, analysis.id))
+    }
+
+    private fun saveFortune(fortuneDate: LocalDate) {
+        val text = DailyFortuneText("테스트 운세", "정리하기", "천천히 정리해 보세요.", "정리", "서두르기", "책", "초록", "동쪽")
+        fortunes.save(DailyFortune(member.id, fortuneDate, "갑자", mapOf("morning" to 70), text, "test:v1"))
     }
 
     private fun entry(title: String, element: FiveElement = FiveElement.FIRE, active: Boolean = true): Mission =
@@ -266,10 +319,6 @@ class DailyMissionApiTest {
     @TestConfiguration
     class Fixtures {
         @Bean @Primary fun missionClock() = MissionClock()
-        @Bean fun missionWishReader() = MissionWishReader { MissionWish(WISH_ID, "테스트 소원", FiveElement.EARTH) }
-        @Bean fun missionSajuReader() = MissionSajuReader { FiveElement.FIRE }
-        @Bean fun missionFortuneReader() = MissionFortuneReader { _, _ -> MissionFortune("갑자", emptyMap(), "테스트 운세") }
-        @Bean fun missionTestStone(jdbc: JdbcTemplate) = TestStone(jdbc)
     }
 
     class MissionClock : Clock() {
@@ -279,42 +328,15 @@ class DailyMissionApiTest {
         override fun instant(): Instant = now
     }
 
-    class TestStone(private val jdbc: JdbcTemplate) : MissionStoneReader {
-        @Volatile var fail = false
-
-        @EventListener
-        fun grant(event: DailyMissionCompleted) {
-            check(TransactionSynchronizationManager.isActualTransactionActive())
-            jdbc.update(
-                "INSERT INTO mission_test_stone VALUES (?, ?, ?, ?, ?)",
-                event.dailyMissionId, event.wishId, event.memberId, event.element, event.date,
-            )
-            check(!fail) { "Test listener failed after inserting the stone" }
-        }
-
-        override fun getByDailyMissionId(dailyMissionId: Long, memberId: Long): MissionStoneResponse =
-            jdbc.queryForObject(
-                "SELECT * FROM mission_test_stone WHERE daily_mission_id = ? AND member_id = ?",
-                { rs, _ ->
-                    MissionStoneResponse(
-                        dailyMissionId, rs.getLong("wish_id"), "MISSION",
-                        rs.getString("element"), "RECEIVED", null,
-                        rs.getObject("stone_date", LocalDate::class.java), dailyMissionId,
-                    )
-                },
-                dailyMissionId,
-                memberId,
-            )
-
-        fun count(): Int = checkNotNull(jdbc.queryForObject("SELECT COUNT(*) FROM mission_test_stone", Int::class.java))
-    }
-
     class TestLlm : LlmClient {
         val calls = AtomicInteger()
         @Volatile var invalid = false
 
         override fun <T : Any> generate(request: LlmRequest, responseType: Class<T>): T {
-            check(request.purpose == "mission.explanation")
+            assertEquals("mission.explanation", request.purpose)
+            assertContains(request.user, "일진: 갑자")
+            assertContains(request.user, "운세 요약: 테스트 운세")
+            assertContains(request.user, "소원: 테스트 소원")
             calls.incrementAndGet()
             val reasons = if (invalid) MissionReasons(" ", "소원 설명") else MissionReasons("오늘의 사주 설명", "소원 설명")
             return responseType.cast(reasons)
@@ -322,8 +344,6 @@ class DailyMissionApiTest {
     }
 
     companion object {
-        const val WISH_ID = 42L
-
         @JvmStatic
         fun missionLlm(): LlmClient = TestLlm()
     }

@@ -1,7 +1,10 @@
 package com.moun.app.api.mission.service
 
+import com.moun.app.api.fortune.service.DailyFortuneService
 import com.moun.app.api.mission.config.MissionProperties
 import com.moun.app.api.mission.dto.DailyMissionResponse
+import com.moun.app.api.saju.profile.service.SajuProfileReader
+import com.moun.app.api.wish.service.WishService
 import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.member.repository.MemberRepository
 import com.moun.app.domain.mission.entity.DailyMission
@@ -14,8 +17,8 @@ import com.moun.app.domain.mission.repository.DailyMissionRepository
 import com.moun.app.domain.mission.repository.MissionRecordRepository
 import com.moun.app.domain.mission.repository.MissionRepository
 import com.moun.app.domain.saju.calculation.ganji.FiveElement
+import com.moun.app.domain.wish.error.WishErrorCode
 import com.moun.app.support.error.DomainException
-import org.springframework.beans.factory.ObjectProvider
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
@@ -30,9 +33,9 @@ class DailyMissionService(
     private val missions: MissionRepository,
     private val dailyMissions: DailyMissionRepository,
     private val records: MissionRecordRepository,
-    private val wishes: ObjectProvider<MissionWishReader>,
-    private val profiles: ObjectProvider<MissionSajuReader>,
-    private val fortunes: ObjectProvider<MissionFortuneReader>,
+    private val wishes: WishService,
+    private val profiles: SajuProfileReader,
+    private val fortunes: DailyFortuneService,
     private val explanation: MissionExplanationGenerator,
     private val events: ApplicationEventPublisher,
     private val transactions: TransactionTemplate,
@@ -84,10 +87,10 @@ class DailyMissionService(
         checkNotNull(transactions.execute {
             lockMember(memberId)
             dailyMissions.findFirstByMemberIdAndMissionDateOrderByDrawNoDesc(memberId, date)?.let { return@execute it }
-            val wish = wishes.getObject().findActive(memberId)
-            val element = profiles.getObject().lackingElement(memberId)
+            val wish = requireActiveWish(memberId)
+            val element = profiles.requireByMemberId(memberId).calculation.lackingElement
             val mission = choose(memberId, date, element)
-            dailyMissions.save(DailyMission(memberId, wish.id, mission.id, date, wish.foundationElement))
+            dailyMissions.save(DailyMission(memberId, wish.id, mission.id, date, FiveElement.valueOf(wish.element)))
         })
 
     private fun choose(memberId: Long, date: LocalDate, element: FiveElement, excludedId: Long? = null): Mission {
@@ -105,9 +108,9 @@ class DailyMissionService(
         if (daily.sajuReason != null && daily.wishReason != null) return response(daily, mission)
 
         // Generate or load the fortune before locking the mission row. Fortune has its own transaction.
-        val wish = wishes.getObject().findActive(daily.memberId)
+        val wish = requireActiveWish(daily.memberId)
         check(wish.id == daily.wishId)
-        val fortune = fortunes.getObject().getOrCreate(daily.memberId, daily.missionDate)
+        val fortune = fortunes.getOrCreate(daily.memberId, daily.missionDate)
         return checkNotNull(transactions.execute {
             val locked = ownedForUpdate(daily.memberId, daily.id)
             if (locked.sajuReason == null) {
@@ -125,6 +128,9 @@ class DailyMissionService(
         mission.description, mission.durationMinutes, mission.recommendedTime, mission.illustrationUrl,
         checkNotNull(daily.sajuReason), checkNotNull(daily.wishReason),
     )
+
+    private fun requireActiveWish(memberId: Long) =
+        wishes.findActive(memberId) ?: throw DomainException(WishErrorCode.WISH_NOT_FOUND)
 
     private fun catalogEntry(daily: DailyMission): Mission = missions.findById(daily.missionId).orElseThrow()
 

@@ -1,5 +1,7 @@
 package com.moun.app.api.mission.service
 
+import com.moun.app.api.fortune.service.DailyFortuneView
+import com.moun.app.api.wish.service.WishView
 import com.moun.app.domain.mission.entity.Mission
 import com.moun.app.infra.ai.LlmClient
 import com.moun.app.infra.ai.LlmRequest
@@ -15,7 +17,7 @@ class MissionExplanationGenerator(
     private val llmClient: LlmClient,
     @Value("\${fortune.generation-timeout:15s}") private val timeout: Duration,
 ) {
-    fun generate(mission: Mission, wish: MissionWish, fortune: MissionFortune, date: LocalDate): MissionReasons {
+    fun generate(mission: Mission, wish: WishView, fortune: DailyFortuneView, date: LocalDate): MissionReasons {
         val answer: MissionReasons = llmClient.generate(
             LlmRequest(
                 purpose = PURPOSE,

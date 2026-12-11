@@ -36,9 +36,9 @@
 - 상세는 `GET /daily-missions/today`로 조회한다. `POST /daily-missions/{id}/redraw`는 같은 첫 회차 ID로 재시도하면 이미 배정된 두 번째 회차를 반환한다. 설명 생성에 실패하면 배정은 남으므로 상세를 다시 열거나 같은 요청을 재시도하면 된다.
 - `POST /daily-missions/{id}/complete`는 선택 입력 `record`를 받고 미션돌을 반환한다. 완료 상태, 실천 기록, 미션돌 생성과 조회는 같은 트랜잭션에 참여한다.
 
-### 병렬 기능 연결
+### 사주·소원·운세·돌 연동
 
-- 사주와 소원 어댑터는 `MissionSajuReader`와 `MissionWishReader`를 제공한다. 사주는 `SajuProfileReader.requireByMemberId(memberId).calculation.lackingElement`를 사용한다. 소원은 `WishService.findActive(memberId)`의 `id`, `content`, `FiveElement.valueOf(element)`를 사용한다. 데이터가 없을 때는 공급 컨텍스트의 `SAJU_PROFILE_NOT_FOUND`, `WISH_NOT_FOUND`를 반환한다.
-- 운세 어댑터는 `DailyFortuneService.getOrCreate(memberId, fortuneDate)`의 `dayPillar`, `timeScores`, `summary`를 `MissionFortuneReader`로 제공한다.
+- 개운법 배정은 현재 사주 프로필의 부족한 오행으로 후보를 고르고, 진행 중인 소원의 오행을 미션돌 지급에 사용한다. 데이터가 없으면 각각 `SAJU_PROFILE_NOT_FOUND`, `WISH_NOT_FOUND`를 반환한다.
+- 개운법 상세는 배정 날짜의 운세에서 일진, 시간대별 점수와 요약을 가져와 설명을 생성한다.
 - 돌은 `domain.mission.event.DailyMissionCompleted(dailyMissionId, wishId, memberId, element, date)`를 동기 `@EventListener`로 받아 `RECEIVED` 미션돌을 저장한다. 이벤트의 `element`는 주춧돌과 같은 `FiveElement.name`이다. `stone.daily_mission_id` 유일성 제약을 사용하고 리스너는 완료 트랜잭션에 참여한다. `api.composition`은 같은 트랜잭션에서 `StoneMissionService.getByDailyMissionId(dailyMissionId, memberId)`를 호출한다. 조회는 완료 트랜잭션에 참여해야 하며, 결과 조회가 실패하면 완료도 롤백된다. 돌 상세는 `DailyMissionQueryService.getRecord(dailyMissionId, memberId)`의 개운법 이름과 선택 기록을 사용한다.
-- 운영 카탈로그는 기획에서 승인한 이름, 오행, 실천 안내, 소요 시간, 추천 시간대와 일러스트가 확정되면 Flyway 마이그레이션으로 추가한다. 다시 뽑기를 지원하려면 오행마다 활성 항목이 두 개 이상 필요하다. 최근 제외 기간은 `mission.recent-exclude-days`로 조정하며 기본값은 7일이다.
+- 운영 카탈로그는 기획에서 승인한 이름, 오행, 실천 안내, 소요 시간, 추천 시간대와 일러스트가 확정되면 Flyway 마이그레이션으로 추가한다. 다시 뽑기를 지원하려면 오행마다 활성 항목이 두 개 이상 필요하다. 해당 오행의 활성 항목이 없으면 배정 없이 `MISSION_CATALOG_EMPTY`를 반환한다. 최근 제외 기간은 `mission.recent-exclude-days`로 조정하며 기본값은 7일이다.
