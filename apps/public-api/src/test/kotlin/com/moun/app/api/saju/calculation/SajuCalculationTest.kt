@@ -7,12 +7,15 @@ import com.moun.app.domain.saju.calculation.ganji.FourPillars
 import com.moun.app.domain.saju.calculation.ganji.HeavenlyStem
 import com.moun.app.domain.saju.calculation.ganji.Pillar
 import com.moun.app.domain.saju.calculation.port.DailyFlowCalculator
+import com.moun.app.domain.saju.calculation.port.DailyFlowReading
+import com.moun.app.domain.saju.calculation.port.DailyFortuneText
 import com.moun.app.domain.saju.calculation.port.FlowScoreCalculator
 import com.moun.app.domain.saju.calculation.port.PillarCalculator
 import com.moun.app.domain.saju.calculation.port.YearFlow
 import com.moun.app.domain.saju.calculation.rule.SajuTables
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.time.Duration
 import java.time.LocalDate
 import kotlin.test.assertEquals
 
@@ -31,9 +34,15 @@ class SajuCalculationTest {
         override fun calculate(pillars: FourPillars, year: Int) = YearFlow(year, year % 100, List(12) { it * 5 })
     }
 
+    private val timeout = Duration.ofSeconds(15)
+    private val reading = DailyFlowReading(
+        mapOf("아침" to 50),
+        DailyFortuneText("차분한 하루", "정리하기", "천천히 정리해 보세요.", "정리", "서두르기", "책", "초록", "동쪽"),
+    )
+
     private val dailyCalculator = object : DailyFlowCalculator {
         override val engineId = "fake-daily:v1"
-        override fun calculate(pillars: FourPillars, date: LocalDate, dayPillar: Pillar) = mapOf("아침" to 50)
+        override fun calculate(pillars: FourPillars, date: LocalDate, dayPillar: Pillar, timeout: Duration) = reading
     }
 
     private val calculation = SajuCalculation(pillarCalculator, flowCalculator, dailyCalculator)
@@ -65,10 +74,11 @@ class SajuCalculationTest {
     fun `하루의 흐름과 쓴 구현을 묶는다`() {
         val date = LocalDate.of(2027, 3, 1)
 
-        val daily = calculation.daily(pillars, date)
+        val daily = calculation.daily(pillars, date, timeout)
 
         assertEquals(SajuTables.dayPillar(date), daily.flow.dayPillar)
         assertEquals(mapOf("아침" to 50), daily.flow.timeScores)
+        assertEquals(reading.text, daily.text)
         assertEquals("fake-daily:v1", daily.engine)
     }
 
@@ -78,13 +88,13 @@ class SajuCalculationTest {
         var received: Pillar? = null
         val recording = object : DailyFlowCalculator {
             override val engineId = "fake-daily:v1"
-            override fun calculate(pillars: FourPillars, date: LocalDate, dayPillar: Pillar): Map<String, Int> {
+            override fun calculate(pillars: FourPillars, date: LocalDate, dayPillar: Pillar, timeout: Duration): DailyFlowReading {
                 received = dayPillar
-                return mapOf("아침" to 50)
+                return reading
             }
         }
 
-        SajuCalculation(pillarCalculator, flowCalculator, recording).daily(pillars, date)
+        SajuCalculation(pillarCalculator, flowCalculator, recording).daily(pillars, date, timeout)
 
         assertEquals(SajuTables.dayPillar(date), received)
     }
