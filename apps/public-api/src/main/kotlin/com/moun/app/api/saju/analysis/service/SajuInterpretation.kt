@@ -60,7 +60,7 @@ class SajuInterpretation(
         try {
             futures += completions.submit {
                 basic = section("basic", input, deadline,
-                    "원석의 수식어(gemModifier)와 한 줄 요약(gemSummary), 타고난 나(basic), 부족한 기운(lackingElement)을 작성한다.",
+                    "원석의 수식어(gemModifier)와 한 줄 요약(gemSummary), 타고난 성향·강점·약점(weakness)·어려움·첫인상(basic), 부족한 기운(lackingElement)을 작성한다.",
                     ::validBasic)
             }
             futures += completions.submit {
@@ -69,8 +69,9 @@ class SajuInterpretation(
                 }
             }
             futures += completions.submit {
-                target = section<TargetYearCard>("target-year", input, deadline, "대상 연도 요약, 상반기와 하반기, 지난해와 달라지는 점을 쓴다.") {
-                    short(it.summary) && prose(it.firstHalf, it.secondHalf, it.changeFromPastYear)
+                target = section<TargetYearCard>("target-year", input, deadline, "대상 연도의 한 줄 요약, 전체 풀이(description), 상반기와 하반기, 지난해와 달라지는 점, 올해를 관통하는 말(motto)을 쓴다.") {
+                    short(it.summary) && text(it.motto, 60) && text(it.description, 240) &&
+                        prose(it.firstHalf, it.secondHalf, it.changeFromPastYear)
                 }
             }
             futures += completions.submit {
@@ -123,7 +124,7 @@ class SajuInterpretation(
     }
 
     private fun validBasic(answer: BasicInterpretation): Boolean =
-        text(answer.gemModifier, 20) && short(answer.gemSummary) &&
+        text(answer.gemModifier, 20) && short(answer.gemSummary) && text(answer.basic.weakness, 240) &&
             prose(answer.basic.personality, answer.basic.strength, answer.basic.challenge, answer.basic.impression,
                 answer.lackingElement.effect, answer.lackingElement.action)
 
