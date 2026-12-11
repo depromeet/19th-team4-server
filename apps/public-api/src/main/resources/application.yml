@@ -23,6 +23,18 @@ auth:
   refresh-token:
     ttl: 14d
 saju:
+  analysis:
+    # 동시에 도는 분석 수와 기다릴 수 있는 수. 다 차면 거절해 LLM 호출량에 상한을 둔다
+    concurrency: 4
+    queue-capacity: 20
+    # 분석 한 건(계산과 풀이)에 쓸 수 있는 시간
+    timeout: 20s
+    # 이 시간이 지나도 PENDING이면 멈춘 실행으로 보고 같은 요청 키로 다시 요청할 때 다시 시작한다
+    stale-after: 60s
+    # 앱이 꺼질 때 도는 분석을 기다리는 시간
+    shutdown-wait: 10s
+    # 풀이 대상 연도
+    target-year: 2027
   calculation:
     # LLM 계산 하나(한 해의 흐름, 하루의 흐름)에 쓸 수 있는 시간. 다시 부르는 시간 포함
     timeout: 6s
