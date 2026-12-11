@@ -164,8 +164,8 @@ jobs:
       - name: Deploy
         run: ssh deploy /srv/moun/deploy/deploy.sh
 
-      # Nginx를 거쳐 밖에서도 응답하는지 확인한다
+      # Nginx를 거쳐 밖에서도 HTTPS로 응답하는지 확인한다 (인증서도 함께 검증된다)
       - name: Check health from outside
         run: |
-          body="$(curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "http://$DEPLOY_HOST/actuator/health")"
+          body="$(curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "https://$DEPLOY_HOST/actuator/health")"
           grep -q '"status":"UP"' <<<"$body"
