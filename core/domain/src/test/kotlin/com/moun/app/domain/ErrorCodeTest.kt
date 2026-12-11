@@ -1,6 +1,7 @@
 package com.moun.app.domain
 
 import com.moun.app.domain.auth.error.AuthErrorCode
+import com.moun.app.domain.saju.error.SajuErrorCode
 import com.moun.app.support.error.CommonErrorCode
 import com.moun.app.support.error.ErrorCode
 import com.tngtech.archunit.core.importer.ClassFileImporter
@@ -24,6 +25,7 @@ class ErrorCodeTest {
     fun `검사할 에러 코드 enum을 찾는다`() {
         assertTrue(CommonErrorCode::class.java in codesByEnum, "찾은 enum: ${codesByEnum.keys}")
         assertTrue(AuthErrorCode::class.java in codesByEnum, "찾은 enum: ${codesByEnum.keys}")
+        assertTrue(SajuErrorCode::class.java in codesByEnum, "찾은 enum: ${codesByEnum.keys}")
     }
 
     @Test
