@@ -25,7 +25,7 @@ class LlmDailyFlowCalculatorTest {
         val llm = FakeLlmClient(dailyFlowAnswer())
         val reading = LlmDailyFlowCalculator(llm).calculate(pillars, date, dayPillar, timeout)
 
-        assertEquals(mapOf("아침" to 70, "낮" to 55, "저녁" to 80, "밤" to 40), reading.timeScores)
+        assertEquals(mapOf("새벽" to 45, "아침" to 70, "오전" to 65, "낮" to 55, "저녁" to 80, "밤" to 40), reading.timeScores)
         assertEquals("차분한 하루", reading.text.headline)
         val request = llm.requests.single()
         assertContains(request.user, "일진 $dayPillar")
@@ -36,7 +36,7 @@ class LlmDailyFlowCalculatorTest {
     @Test
     fun `누락된 점수나 범위를 넘는 점수와 빈 운세는 실패한다`() {
         val valid = dailyFlowAnswer()
-        for (answer in listOf(valid.copy(morning = null), valid.copy(night = 101), valid.copy(headline = " "))) {
+        for (answer in listOf(valid.copy(dawn = null), valid.copy(lateMorning = null), valid.copy(night = 101), valid.copy(headline = " "))) {
             val llm = FakeLlmClient(answer)
             assertThrows<SajuCalculationException> {
                 LlmDailyFlowCalculator(llm).calculate(pillars, date, dayPillar, timeout)
@@ -56,7 +56,9 @@ class LlmDailyFlowCalculatorTest {
 }
 
 internal fun dailyFlowAnswer(headline: String = "차분한 하루") = DailyFlowAnswer(
-    morning = 70,
+    dawn = 45,
+    earlyMorning = 70,
+    lateMorning = 65,
     daytime = 55,
     evening = 80,
     night = 40,
