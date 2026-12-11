@@ -11,8 +11,8 @@ import kotlin.test.assertEquals
  * [PillarCalculator] 구현이 지켜야 할 기준. 구현의 테스트가 상속해 [calculator]만 채운다.
  *
  * ```
- * class LlmPillarCalculatorTest : PillarCalculatorContract() {
- *     override fun calculator() = LlmPillarCalculator(...)
+ * class RulePillarCalculatorTest : PillarCalculatorContract() {
+ *     override fun calculator() = RulePillarCalculator()
  * }
  * ```
  */
