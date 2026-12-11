@@ -6,6 +6,7 @@ import com.moun.app.domain.saju.calculation.ganji.FiveElement
 import com.moun.app.domain.saju.calculation.ganji.HeavenlyStem
 import com.moun.app.domain.saju.calculation.ganji.Pillar
 import com.moun.app.domain.saju.calculation.port.YearFlow
+import com.moun.app.domain.saju.calculation.rule.SajuTables
 
 /**
  * `saju_analysis.result`에 저장하는 분석 결과. 한 번 저장하면 다시 계산하지 않는다.
@@ -14,6 +15,9 @@ import com.moun.app.domain.saju.calculation.port.YearFlow
  */
 data class SajuAnalysisResult(
     val calculation: CalculationResult,
+    val gem: GemResult? = null,
+    val cards: InterpretationCards? = null,
+    val wishSuggestions: WishSuggestions? = null,
 )
 
 /**
@@ -77,9 +81,20 @@ data class YearFlowResult(
     val monthlyScores: List<Int>,
     val bestMonth: Int,
     val lowestMonth: Int,
+    val ganji: PillarResult = PillarResult.of(SajuTables.yearPillar(year)),
+    val quarterScores: List<Int> = monthlyScores.chunked(3).map { (it.average() + 0.5).toInt() },
+    val bestPeriod: MonthPeriod = MonthPeriod.quarter(quarterScores.indexOf(quarterScores.max())),
+    val lowestPeriod: MonthPeriod = MonthPeriod.quarter(quarterScores.indexOf(quarterScores.min())),
 ) {
     companion object {
         fun of(flow: YearFlow): YearFlowResult =
             YearFlowResult(flow.year, flow.flowScore, flow.monthlyScores, flow.bestMonth, flow.lowestMonth)
+    }
+}
+
+
+data class MonthPeriod(val startMonth: Int, val endMonth: Int) {
+    companion object {
+        fun quarter(index: Int): MonthPeriod = MonthPeriod(index * 3 + 1, index * 3 + 3)
     }
 }

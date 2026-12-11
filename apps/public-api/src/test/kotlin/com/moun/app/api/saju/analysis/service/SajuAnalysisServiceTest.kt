@@ -1,5 +1,6 @@
 package com.moun.app.api.saju.analysis.service
 
+import com.moun.app.api.saju.analysis.FakeInterpretationClient
 import com.moun.app.api.saju.analysis.config.SajuAnalysisProperties
 import com.moun.app.api.saju.calculation.SajuCalculation
 import com.moun.app.domain.member.entity.Member
@@ -261,10 +262,12 @@ class SajuAnalysisServiceTest {
             shutdownWait = Duration.ofMillis(100),
         )
         val calculation = SajuCalculation(pillars, flow, UnusedDailyFlowCalculator)
-        val runner = SajuAnalysisRunner(repository, calculation, properties, clock, jsonMapper)
+        val interpretation = SajuInterpretation(FakeInterpretationClient(), jsonMapper, properties)
+        val runner = SajuAnalysisRunner(repository, calculation, properties, clock, jsonMapper, interpretation)
         val executor = SajuAnalysisExecutor(properties)
         closeables += executor
         closeables += runner
+        closeables += interpretation
         return SajuAnalysisService(repository, executor, runner, properties, clock, jsonMapper)
     }
 

@@ -2,6 +2,7 @@ package com.moun.app.api.saju.analysis.controller
 
 import com.moun.app.api.saju.analysis.dto.SajuAnalysisRequest
 import com.moun.app.api.saju.analysis.dto.SajuAnalysisResponse
+import com.moun.app.api.saju.analysis.dto.WishSuggestions
 import com.moun.app.api.saju.analysis.service.SajuAnalysisService
 import com.moun.app.domain.saju.entity.AnalysisStatus
 import com.moun.app.support.web.error.ApiErrorResponse
@@ -69,4 +70,17 @@ class SajuAnalysisController(
     fun get(
         @PathVariable @Pattern(regexp = SajuAnalysisRequest.REQUEST_KEY_PATTERN) requestKey: String,
     ): ApiResult<SajuAnalysisResponse> = ApiResult.ok(SajuAnalysisResponse.of(sajuAnalysisService.get(requestKey)))
+
+    @Operation(summary = "추천 소원 조회", description = "로그인 전 분석의 추천 소원. 예전 완료 결과에는 추천이 없을 수 있다.")
+    @ApiResponse(responseCode = "200", description = "추천 소원 main 3개, more 3개 또는 예전 결과의 경우 null")
+    @ApiResponse(responseCode = "400", description = "INVALID_INPUT: requestKey가 UUID 형식이 아님",
+        content = [Content(schema = Schema(implementation = ApiErrorResponse::class))])
+    @ApiResponse(responseCode = "404", description = "SAJU_ANALYSIS_NOT_FOUND: 없는 키이거나 회원이 이미 가져간 분석",
+        content = [Content(schema = Schema(implementation = ApiErrorResponse::class))])
+    @ApiResponse(responseCode = "409", description = "SAJU_ANALYSIS_NOT_COMPLETED: 분석이 완료되지 않음",
+        content = [Content(schema = Schema(implementation = ApiErrorResponse::class))])
+    @GetMapping("/{requestKey}/wish-suggestions")
+    fun wishSuggestions(
+        @PathVariable @Pattern(regexp = SajuAnalysisRequest.REQUEST_KEY_PATTERN) requestKey: String,
+    ): ApiResult<WishSuggestions?> = ApiResult.ok(sajuAnalysisService.wishSuggestions(requestKey))
 }
