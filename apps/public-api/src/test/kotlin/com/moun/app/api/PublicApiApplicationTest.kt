@@ -2,6 +2,7 @@ package com.moun.app.api
 
 import com.moun.app.domain.common.config.JpaConfig
 import com.moun.app.domain.common.time.BusinessDay
+import com.moun.app.infra.ai.LlmClient
 import com.moun.app.support.testsupport.db.MySqlTestContainer
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -45,5 +46,10 @@ class PublicApiApplicationTest {
     fun `core domain의 Clock과 BusinessDay를 주입받는다`() {
         assertEquals(1, context.getBeanNamesForType(Clock::class.java).size)
         assertTrue(context.getBeanNamesForType(BusinessDay::class.java).isNotEmpty())
+    }
+
+    @Test
+    fun `API 키가 없어도 뜨고 LlmClient를 주입받는다`() {
+        assertTrue(context.getBeanNamesForType(LlmClient::class.java).isNotEmpty())
     }
 }

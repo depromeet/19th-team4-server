@@ -39,6 +39,7 @@ springdoc-openapi-starter-webmvc-ui = { module = "org.springdoc:springdoc-openap
 
 # Spring AI (버전은 spring-ai-bom이 관리)
 spring-ai-client-chat = { module = "org.springframework.ai:spring-ai-client-chat" }
+spring-ai-starter-model-anthropic = { module = "org.springframework.ai:spring-ai-starter-model-anthropic" }
 
 # AWS (버전은 aws-sdk-bom이 관리)
 aws-sdk-s3 = { module = "software.amazon.awssdk:s3" }

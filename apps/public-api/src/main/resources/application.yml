@@ -8,6 +8,7 @@ spring:
       - classpath:domain.yml
       - classpath:web.yml
       - classpath:social-login.yml
+      - classpath:ai.yml
 
 server:
   # Nginx가 넘기는 X-Forwarded-Proto를 믿어, 요청 주소를 https://로 본다 (Swagger 서버 주소 등)
