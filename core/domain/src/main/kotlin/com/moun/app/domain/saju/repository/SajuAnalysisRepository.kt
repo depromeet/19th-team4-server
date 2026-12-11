@@ -1,7 +1,9 @@
 package com.moun.app.domain.saju.repository
 
 import com.moun.app.domain.saju.entity.SajuAnalysis
+import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.transaction.annotation.Transactional
@@ -13,6 +15,17 @@ import java.time.LocalDateTime
 interface SajuAnalysisRepository : JpaRepository<SajuAnalysis, Long> {
     fun findByRequestKey(requestKey: String): SajuAnalysis?
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM SajuAnalysis a WHERE a.requestKey = :requestKey")
+    fun findByRequestKeyForUpdate(requestKey: String): SajuAnalysis?
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+        "UPDATE SajuAnalysis a SET a.memberId = :memberId, a.updatedAt = :now " +
+            "WHERE a.id = :id AND a.memberId IS NULL AND a.status = $COMPLETED",
+    )
+    fun claim(id: Long, memberId: Long, now: LocalDateTime): Int
+
     /**
      * 실패했거나, [staleBefore] 전에 시작해 아직 PENDING인 분석을 다시 시작한다.
      * 동시에 불러도 한 번만 1을 돌려주므로, 1을 받은 쪽만 실행하면 된다.
@@ -20,13 +33,13 @@ interface SajuAnalysisRepository : JpaRepository<SajuAnalysis, Long> {
     @Transactional
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(
-        "UPDATE SajuAnalysis a " +
-            "SET a.status = $PENDING, a.attempt = a.attempt + 1, a.result = NULL, " +
-            "a.startedAt = :now, a.completedAt = NULL, a.updatedAt = :now " +
-            "WHERE a.requestKey = :requestKey " +
-            "AND (a.status = $FAILED OR (a.status = $PENDING AND a.startedAt < :staleBefore))",
+        RESTART + "a.requestKey = :requestKey AND a.memberId IS NULL" + RESTARTABLE,
     )
     fun restart(requestKey: String, now: LocalDateTime, staleBefore: LocalDateTime): Int
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(RESTART + "a.id = :id AND a.memberId = :memberId" + RESTARTABLE)
+    fun restartOwned(id: Long, memberId: Long, now: LocalDateTime, staleBefore: LocalDateTime): Int
 
     /** [attempt]번째 실행이 아직 최신이고 PENDING이면 결과를 저장하고 끝낸다 */
     @Transactional
@@ -53,5 +66,9 @@ interface SajuAnalysisRepository : JpaRepository<SajuAnalysis, Long> {
         const val PENDING = "$STATUS.PENDING"
         const val COMPLETED = "$STATUS.COMPLETED"
         const val FAILED = "$STATUS.FAILED"
+        const val RESTART = "UPDATE SajuAnalysis a " +
+            "SET a.status = $PENDING, a.attempt = a.attempt + 1, a.result = NULL, " +
+            "a.startedAt = :now, a.completedAt = NULL, a.updatedAt = :now WHERE "
+        const val RESTARTABLE = " AND (a.status = $FAILED OR (a.status = $PENDING AND a.startedAt < :staleBefore))"
     }
 }

@@ -11,7 +11,7 @@ import com.moun.app.infra.ai.LlmClient
 import com.moun.app.infra.ai.LlmRequest
 
 internal class FakeInterpretationClient(
-    private val overrideAnswer: (LlmRequest) -> Any? = { null },
+    @Volatile var overrideAnswer: (LlmRequest) -> Any? = { null },
 ) : LlmClient {
     override fun <T : Any> generate(request: LlmRequest, responseType: Class<T>): T {
         val answer = overrideAnswer(request) ?: when (request.purpose.substringAfterLast('.')) {

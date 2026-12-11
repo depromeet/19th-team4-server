@@ -1,6 +1,13 @@
 package com.moun.app.api.saju.analysis
 
+import com.moun.app.api.auth.service.AccessTokenIssuer
+import com.moun.app.api.saju.profile.service.SajuProfileReader
+import com.moun.app.api.saju.profile.service.SajuProfileService
+import com.moun.app.domain.member.entity.Member
+import com.moun.app.domain.member.repository.MemberRepository
+import com.moun.app.domain.saju.entity.AnalysisStatus
 import com.moun.app.infra.ai.LlmClient
+import com.moun.app.support.error.DomainException
 import com.moun.app.domain.saju.calculation.ganji.FourPillars
 import com.moun.app.domain.saju.calculation.port.FlowScoreCalculator
 import com.moun.app.domain.saju.calculation.port.YearFlow
@@ -14,6 +21,7 @@ import com.moun.app.support.testsupport.db.DatabaseCleaner
 import com.moun.app.support.testsupport.db.MySqlTestContainer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
@@ -27,8 +35,12 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.LocalDateTime
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -46,6 +58,18 @@ class SajuAnalysisApiTest {
     @Autowired
     private lateinit var repository: SajuAnalysisRepository
 
+    @Autowired
+    private lateinit var members: MemberRepository
+
+    @Autowired
+    private lateinit var accessTokenIssuer: AccessTokenIssuer
+
+    @Autowired
+    private lateinit var profiles: SajuProfileService
+
+    @Autowired
+    private lateinit var reader: SajuProfileReader
+
     // API 키가 있는 환경에서도 실제 LLM을 부르지 않게 흐름 계산을 바꾼다
     @TestBean(name = "llmFlowScoreCalculator", methodName = "fakeFlowScoreCalculator")
     private lateinit var flowScoreCalculator: FlowScoreCalculator
@@ -54,9 +78,12 @@ class SajuAnalysisApiTest {
     private lateinit var llmClient: LlmClient
 
     private val client = HttpClient.newHttpClient()
+    private val startedPublicAnalyses = mutableSetOf<String>()
 
     @AfterEach
     fun tearDown() {
+        (llmClient as FakeInterpretationClient).overrideAnswer = { null }
+        startedPublicAnalyses.forEach(::awaitAnalysis)
         DatabaseCleaner(dataSource).clean()
     }
 
@@ -175,6 +202,183 @@ class SajuAnalysisApiTest {
         assertEquals(202, post(json).status)
     }
 
+    @Test
+    fun `내 사주 경로는 인증이 필요하고 완료된 분석만 가져올 수 있다`() {
+        val key = completedAnalysis()
+        assertError(me("POST", json = claimBody(key)), 401, "MISSING_ACCESS_TOKEN")
+        assertError(me("PUT", json = body()), 401, "MISSING_ACCESS_TOKEN")
+        assertError(me("GET"), 401, "MISSING_ACCESS_TOKEN")
+
+        val memberId = member()
+        val otherId = member()
+        assertError(me("GET", memberId), 404, "SAJU_PROFILE_NOT_FOUND")
+        assertError(me("PUT", memberId, body()), 404, "SAJU_PROFILE_NOT_FOUND")
+        val pendingKey = newAnalysis().requestKey
+        assertError(get("$pendingKey/wish-suggestions"), 409, "SAJU_ANALYSIS_NOT_COMPLETED")
+        assertError(me("POST", memberId, claimBody(pendingKey)), 409, "SAJU_ANALYSIS_NOT_COMPLETED")
+        val claimed = me("POST", memberId, claimBody(key))
+        assertEquals(201, claimed.status, claimed.raw)
+        assertEquals(memberId, claimed.body["data"]["memberId"].asLong())
+        assertEquals("2001-01-18", claimed.body["data"]["birthDate"].asString())
+        assertTrue(claimed.body["data"]["gemstoneName"].isNull)
+        assertNull(reader.requireByMemberId(memberId).gemstoneSummary)
+
+        assertEquals(claimed.body, me("POST", memberId, claimBody(key)).body)
+        val current = me("GET", memberId)
+        assertEquals(200, current.status, current.raw)
+        assertEquals(key, current.body["data"]["requestKey"].asString())
+        assertEquals("COMPLETED", current.body["data"]["status"].asString())
+        assertEquals(claimed.body["data"]["result"], current.body["data"]["result"])
+        assertError(me("GET", otherId), 404, "SAJU_PROFILE_NOT_FOUND")
+        assertError(me("POST", otherId, claimBody(key)), 409, "SAJU_ANALYSIS_ALREADY_CLAIMED")
+        assertError(me("PUT", otherId, body(requestKey = key)), 404, "SAJU_PROFILE_NOT_FOUND")
+        assertError(get(key), 404, "SAJU_ANALYSIS_NOT_FOUND")
+        assertError(post(body(requestKey = key)), 404, "SAJU_ANALYSIS_NOT_FOUND")
+        assertError(get("$key/wish-suggestions"), 404, "SAJU_ANALYSIS_NOT_FOUND")
+
+        val anotherKey = completedAnalysis()
+        assertError(me("POST", memberId, claimBody(anotherKey)), 409, "SAJU_PROFILE_ALREADY_EXISTS")
+        assertNull(repository.findByRequestKey(anotherKey)?.memberId)
+    }
+
+    @Test
+    fun `같은 분석을 두 회원이 동시에 가져가면 한 명만 성공한다`() {
+        val key = completedAnalysis()
+        val first = member()
+        val second = member()
+        val results = race({ claimCode(first, key) }, { claimCode(second, key) })
+
+        assertEquals(setOf("OK", "SAJU_ANALYSIS_ALREADY_CLAIMED"), results.toSet())
+        val winner = repository.findByRequestKey(key)!!.memberId!!
+        assertEquals(key, reader.requireByMemberId(winner).requestKey)
+        assertNull(reader.findByMemberId(if (winner == first) second else first))
+    }
+
+    @Test
+    fun `한 회원의 다른 키 동시 요청은 프로필 하나만 생성한다`() {
+        val first = completedAnalysis()
+        val second = completedAnalysis()
+        val memberId = member()
+        val results = race({ claimCode(memberId, first) }, { claimCode(memberId, second) })
+
+        assertEquals(setOf("OK", "SAJU_PROFILE_ALREADY_EXISTS"), results.toSet())
+        val unclaimed = if (results.first() == "OK") second else first
+        assertNull(repository.findByRequestKey(unclaimed)!!.memberId)
+    }
+
+    @Test
+    fun `같은 회원의 동시 재요청은 모두 성공한다`() {
+        val key = completedAnalysis()
+        val memberId = member()
+        assertEquals(listOf("OK", "OK"), race({ claimCode(memberId, key) }, { claimCode(memberId, key) }))
+    }
+
+    @Test
+    fun `프로필 구성에 실패하면 분석 소유권과 프로필 생성이 롤백된다`() {
+        val invalid = newAnalysis()
+        repository.complete(invalid.id, invalid.attempt, "{}", LocalDateTime.now())
+        val memberId = member()
+
+        assertThrows<tools.jackson.core.JacksonException> { profiles.claim(memberId, invalid.requestKey) }
+        assertNull(repository.findByRequestKey(invalid.requestKey)!!.memberId)
+        assertNull(reader.findByMemberId(memberId))
+    }
+
+    @Test
+    fun `수정이 완료될 때까지 현재 결과를 읽고 늦게 끝난 이전 수정은 무시한다`() {
+        val memberId = member()
+        val otherId = member()
+        val initial = completedAnalysis()
+        profiles.claim(memberId, initial)
+        profiles.claim(otherId, completedAnalysis())
+        val oldKey = UUID.randomUUID().toString()
+        val newKey = UUID.randomUUID().toString()
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        (llmClient as FakeInterpretationClient).overrideAnswer = { request ->
+            if (request.purpose.endsWith(".basic") && request.user.contains("느린수정님")) {
+                started.countDown()
+                check(release.await(10, TimeUnit.SECONDS))
+            }
+            null
+        }
+
+        try {
+            assertEquals(202, me("PUT", memberId, body(requestKey = oldKey, name = "느린수정")).status)
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            assertEquals(initial, reader.requireByMemberId(memberId).requestKey)
+            assertError(me("PUT", otherId, body(requestKey = oldKey)), 404, "SAJU_ANALYSIS_NOT_FOUND")
+            assertError(get(oldKey), 404, "SAJU_ANALYSIS_NOT_FOUND")
+            assertEquals(202, me("PUT", memberId, body(requestKey = newKey, name = "새수정")).status)
+            assertEquals(AnalysisStatus.COMPLETED, awaitAnalysis(newKey))
+            assertEquals("새수정", reader.requireByMemberId(memberId).name)
+        } finally {
+            release.countDown()
+        }
+        assertEquals(AnalysisStatus.COMPLETED, awaitAnalysis(oldKey))
+        assertEquals(newKey, reader.requireByMemberId(memberId).requestKey)
+        assertEquals(200, me("PUT", memberId, body(requestKey = oldKey)).status)
+        assertEquals(newKey, reader.requireByMemberId(memberId).requestKey)
+    }
+
+    @Test
+    fun `실패한 수정은 현재 결과를 보존하고 같은 키의 재시도는 원래 입력을 쓴다`() {
+        val memberId = member()
+        val initial = completedAnalysis()
+        profiles.claim(memberId, initial)
+        val editKey = UUID.randomUUID().toString()
+        val fake = llmClient as FakeInterpretationClient
+        fake.overrideAnswer = { request ->
+            if (request.purpose.endsWith(".basic")) throw IllegalStateException("Fake interpretation failure")
+            null
+        }
+
+        assertEquals(202, me("PUT", memberId, body(requestKey = editKey, name = "새이름")).status)
+        assertEquals(AnalysisStatus.FAILED, awaitAnalysis(editKey))
+        assertEquals(initial, reader.requireByMemberId(memberId).requestKey)
+
+        fake.overrideAnswer = { null }
+        assertEquals(202, me("PUT", memberId, body(requestKey = editKey, name = "다른이름")).status)
+        assertEquals(AnalysisStatus.COMPLETED, awaitAnalysis(editKey))
+        assertEquals("새이름", reader.requireByMemberId(memberId).name)
+        assertEquals(2, repository.findByRequestKey(editKey)?.attempt)
+    }
+
+    private fun member(): Long = members.saveAndFlush(Member()).id
+
+    private fun claimBody(key: String): String = """{"requestKey":"$key"}"""
+
+    private fun claimCode(memberId: Long, key: String): String = try {
+        profiles.claim(memberId, key)
+        "OK"
+    } catch (e: DomainException) {
+        e.errorCode.code
+    }
+
+    private fun race(first: () -> String, second: () -> String): List<String> {
+        val gate = CountDownLatch(1)
+        return Executors.newFixedThreadPool(2).use { threads ->
+            val results = listOf(first, second).map { block -> threads.submit<String> { gate.await(); block() } }
+            gate.countDown()
+            results.map { it.get(5, TimeUnit.SECONDS) }
+        }
+    }
+
+    private fun awaitAnalysis(key: String): AnalysisStatus =
+        generateSequence {
+            repository.findByRequestKey(key)?.status.also { Thread.sleep(20) } ?: AnalysisStatus.PENDING
+        }.take(250).first { it != AnalysisStatus.PENDING }
+
+    private fun me(method: String, memberId: Long? = null, json: String? = null): Result {
+        val path = if (method == "GET") "/me/saju/analysis" else "/me/saju"
+        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
+            .method(method, json?.let(HttpRequest.BodyPublishers::ofString) ?: HttpRequest.BodyPublishers.noBody())
+            .header("Content-Type", "application/json")
+            .apply { memberId?.let { header("Authorization", "Bearer ${accessTokenIssuer.issue(it)}") } }
+            .build()
+        return send(request)
+    }
+
     private data class Result(val status: Int, val body: JsonNode, val raw: String)
 
     private fun body(
@@ -192,7 +396,9 @@ class SajuAnalysisApiTest {
             .header("Content-Type", "application/json")
             .apply { authorization?.let { header("Authorization", it) } }
             .build()
-        return send(request)
+        val result = send(request)
+        if (result.status == 202) startedPublicAnalyses += result.body["data"]["requestKey"].asString()
+        return result
     }
 
     private fun get(requestKey: String): Result =
@@ -208,18 +414,22 @@ class SajuAnalysisApiTest {
         assertEquals(code, result.body["code"].asString(), result.raw)
     }
 
-    /** 계산을 거치지 않고 끝난 분석을 만든다 */
-    private fun completedAnalysis(): String {
+    private fun newAnalysis(): SajuAnalysis {
         val key = UUID.randomUUID().toString()
         val snapshot = SajuInputSnapshot("김하늘", Gender.FEMALE, "2001-01-18", CalendarType.SOLAR, false, null)
-        val analysis = repository.saveAndFlush(SajuAnalysis(key, ConcernCategory.CAREER, 2027, snapshot, LocalDateTime.now()))
+        return repository.saveAndFlush(SajuAnalysis(key, ConcernCategory.CAREER, 2027, snapshot, LocalDateTime.now()))
+    }
+
+    /** 계산을 거치지 않고 끝난 분석을 만든다 */
+    private fun completedAnalysis(): String {
+        val analysis = newAnalysis()
         val flow = """{"year":2027,"flowScore":82,"monthlyScores":[40,41,42,43,44,90,45,46,47,48,49,50],"bestMonth":6,"lowestMonth":1}"""
         val result = """{"calculation":{"engines":{"pillars":"rule:v1","flow":"llm:v1"},""" +
             """"pillars":{"year":{"stem":"SIN","branch":"SA"},"month":{"stem":"GI","branch":"CHUK"},"day":{"stem":"IM","branch":"SIN"},"hour":null},""" +
             """"dayMaster":"IM","fiveElements":{"WOOD":0,"FIRE":0,"EARTH":2,"METAL":2,"WATER":2},"lackingElement":"FIRE",""" +
             """"pastYear":${flow.replace("2027", "2026")},"targetYear":$flow}}"""
         repository.complete(analysis.id, analysis.attempt, result, LocalDateTime.now())
-        return key
+        return analysis.requestKey
     }
 
     companion object {
