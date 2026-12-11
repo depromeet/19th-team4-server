@@ -17,8 +17,8 @@ data class Pillar(
     val sexagenaryIndex: Int
         get() {
             check(isSexagenary) { "60갑자에 없는 기둥입니다: $this" }
-            // 순번 i는 i ≡ 천간 순번 (mod 10), i ≡ 지지 순번 (mod 12)를 만족한다. 6 ≡ 1 (mod 10), 6 ≡ 0 (mod 12)이고
-            // -5 ≡ 0 (mod 10), -5 ≡ 1 (mod 12)이므로 6 × 천간 - 5 × 지지가 그 값이다.
+            // 순번 i는 i ≡ 천간 순번 s (mod 10), i ≡ 지지 순번 b (mod 12)를 만족한다. 60갑자에서는 s와 b의 홀짝이 같아
+            // s - b가 짝수이므로, 6s - 5b = s + 5(s - b) ≡ s (mod 10)이고 6s - 5b = b + 6(s - b) ≡ b (mod 12)다.
             return Math.floorMod(6 * stem.ordinal - 5 * branch.ordinal, SEXAGENARY_SIZE)
         }
 

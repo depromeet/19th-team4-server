@@ -8,9 +8,9 @@ import com.moun.app.domain.saju.calculation.ganji.Pillar
 import java.time.LocalDate
 
 /**
- * 달력과 기둥만으로 정해지는 사주 값. 절기 시각표가 필요한 값(월지, 입춘 무렵의 연주)은 구하지 않는다.
+ * 달력과 기둥만으로 정해지는 사주 값. 절기 순간이 필요한 값(월지, 입춘 무렵의 연주)은 [SolarTerms]와 [PillarRule]이 구한다.
  *
- * 기둥을 어느 구현이 구했든 일간, 오행 개수, 부족한 기운은 여기서 구한다. 그래서 화면의 값끼리 어긋나지 않는다.
+ * 기둥을 어느 구현이 구했든 오행 개수와 부족한 기운은 여기서 구한다. 그래서 화면의 값끼리 어긋나지 않는다.
  */
 object SajuTables {
 

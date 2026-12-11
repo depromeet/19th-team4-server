@@ -7,9 +7,9 @@ import com.moun.app.domain.saju.calculation.ganji.Pillar
 import java.time.MonthDay
 
 /**
- * 외부(LLM 등)가 구한 사주팔자를 달력과 표로 검사한다.
+ * 다른 구현(온톨로지 등)이 구한 사주팔자를 달력과 표로 검사한다. 이 앱의 기둥은 [PillarRule]이 구한다.
  *
- * 월지가 절기에 맞는지는 절기 시각표가 있어야 알 수 있어 검사하지 않는다.
+ * 절기 순간까지 대조하지는 않는다. 월지는 월두법으로 천간만 맞는지 보고, 입춘 무렵에는 연주를 검사하지 않는다.
  * 그래서 절기 경계에 태어난 사람의 월주가 틀려도 월두법만 맞으면 통과한다.
  */
 object PillarValidator {
