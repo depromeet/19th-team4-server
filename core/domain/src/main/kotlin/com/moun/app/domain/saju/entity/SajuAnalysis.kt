@@ -14,12 +14,12 @@ import org.hibernate.type.SqlTypes
 import java.time.LocalDateTime
 
 /**
- * 로그인 전에 요청한 사주 분석 한 건. 프론트가 만든 요청 키 하나에 한 행이다.
+ * 로그인 전 분석 또는 회원의 수정 분석 한 건. 프론트가 만든 요청 키 하나에 한 행이다.
  *
  * 같은 키로 여러 요청이 동시에 올 수 있어 상태는 엔티티를 고쳐 저장하지 않고
  * [com.moun.app.domain.saju.repository.SajuAnalysisRepository]의 조건부 UPDATE로만 바꾼다.
  *
- * @property memberId 결과를 가져간 회원. 가져가기 전에는 null
+ * @property memberId 분석을 가져갔거나 수정을 요청한 회원. 로그인 전 분석을 가져가기 전에는 null
  * @property attempt 몇 번째 실행인지. 다시 시작할 때마다 1 늘고, 실행은 자기 번호가 최신일 때만 결과를 쓴다
  * @property concernCategory 고민 분야. 건너뛰면 null
  * @property targetYear 풀이 대상 연도
@@ -38,8 +38,9 @@ class SajuAnalysis(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0,
+    memberId: Long? = null,
 ) : BaseTimeEntity() {
-    var memberId: Long? = null
+    var memberId: Long? = memberId
         protected set
 
     @Enumerated(EnumType.STRING)

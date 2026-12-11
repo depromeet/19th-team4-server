@@ -3,6 +3,7 @@ package com.moun.app.api.saju.analysis.service
 import com.moun.app.api.saju.analysis.config.SajuAnalysisProperties
 import com.moun.app.api.saju.analysis.dto.CalculationResult
 import com.moun.app.api.saju.calculation.SajuCalculation
+import com.moun.app.domain.saju.entity.AnalysisStatus
 import com.moun.app.domain.saju.repository.SajuAnalysisRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
@@ -19,7 +20,7 @@ import java.util.concurrent.TimeoutException
 /**
  * 실행기 안에서 분석 한 건을 돌린다. 저장된 입력으로 계산하고 결과를 저장한다.
  *
- * 결과는 이 실행이 아직 최신([attempt]가 같음)일 때만 쓴다. 그사이 다시 시작됐으면 조용히 손을 뗀다.
+ * 결과는 이 실행이 아직 최신(attempt가 같음)일 때만 쓴다. 그사이 다시 시작됐으면 조용히 손을 뗀다.
  */
 @Component
 class SajuAnalysisRunner(
@@ -29,6 +30,7 @@ class SajuAnalysisRunner(
     private val clock: Clock,
     private val jsonMapper: JsonMapper,
     private val interpretation: SajuInterpretation,
+    private val completion: SajuAnalysisCompletion,
 ) : AutoCloseable {
     // 제한 시간을 넘기면 기다리기를 멈추고 끊을 수 있도록 계산은 따로 돌린다
     private val calculationThreads: ExecutorService = Executors.newVirtualThreadPerTaskExecutor()
@@ -38,6 +40,7 @@ class SajuAnalysisRunner(
         val deadline = started + properties.timeout.toNanos()
         try {
             val analysis = repository.findById(id).orElseThrow()
+            if (analysis.attempt != attempt || analysis.status != AnalysisStatus.PENDING) return
             val birth = analysis.inputSnapshot.toInput().toBirthInput()
             val chart = withinDeadline(deadline) { calculation.chart(birth, analysis.targetYear) }
 
@@ -46,7 +49,7 @@ class SajuAnalysisRunner(
             )
             val result = jsonMapper.writeValueAsString(interpreted)
             if (System.nanoTime() - deadline >= 0) throw TimeoutException()
-            if (repository.complete(id, attempt, result, now()) == 0) {
+            if (!completion.complete(id, attempt, analysis.memberId, result, now())) {
                 log.info("사주 분석이 다른 실행으로 넘어가 결과를 쓰지 않습니다: id={}, attempt={}", id, attempt)
             }
         } catch (e: Exception) {

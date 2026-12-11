@@ -3,6 +3,7 @@ package com.moun.app.api.saju.analysis.service
 import com.moun.app.api.saju.analysis.FakeInterpretationClient
 import com.moun.app.api.saju.analysis.config.SajuAnalysisProperties
 import com.moun.app.api.saju.calculation.SajuCalculation
+import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.member.entity.Member
 import com.moun.app.domain.member.repository.MemberRepository
 import com.moun.app.domain.saju.calculation.ganji.BirthInput
@@ -52,6 +53,9 @@ import kotlin.test.assertNull
 @SpringBootTest
 @ImportTestcontainers(MySqlTestContainer::class)
 class SajuAnalysisServiceTest {
+    @Autowired
+    lateinit var completion: SajuAnalysisCompletion
+
     @Autowired
     lateinit var repository: SajuAnalysisRepository
 
@@ -263,12 +267,12 @@ class SajuAnalysisServiceTest {
         )
         val calculation = SajuCalculation(pillars, flow, UnusedDailyFlowCalculator)
         val interpretation = SajuInterpretation(FakeInterpretationClient(), jsonMapper, properties)
-        val runner = SajuAnalysisRunner(repository, calculation, properties, clock, jsonMapper, interpretation)
+        val runner = SajuAnalysisRunner(repository, calculation, properties, clock, jsonMapper, interpretation, completion)
         val executor = SajuAnalysisExecutor(properties)
         closeables += executor
         closeables += runner
         closeables += interpretation
-        return SajuAnalysisService(repository, executor, runner, properties, clock, jsonMapper)
+        return SajuAnalysisService(repository, executor, runner, properties, clock, jsonMapper, BusinessDay(clock))
     }
 
     private fun awaitDone(service: SajuAnalysisService, key: String) =

@@ -4,6 +4,7 @@ import com.moun.app.api.saju.analysis.config.SajuAnalysisProperties
 import com.moun.app.api.saju.analysis.dto.SajuAnalysisResult
 import com.moun.app.api.saju.analysis.dto.SajuAnalysisView
 import com.moun.app.api.saju.analysis.dto.WishSuggestions
+import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.saju.entity.AnalysisStatus
 import com.moun.app.domain.saju.entity.SajuAnalysis
 import com.moun.app.domain.saju.error.SajuErrorCode
@@ -17,7 +18,6 @@ import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
-import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
@@ -36,14 +36,13 @@ class SajuAnalysisService(
     private val properties: SajuAnalysisProperties,
     private val clock: Clock,
     private val jsonMapper: JsonMapper,
+    private val businessDay: BusinessDay,
 ) {
     /**
      * 같은 키로 다른 입력이 와도 처음 입력으로 계속한다. 입력을 바꾸려면 새 키로 요청한다.
      */
     fun request(requestKey: String, input: SajuInput, concernCategory: ConcernCategory?): SajuAnalysisView {
-        if (input.solarBirthDate.isAfter(LocalDate.now(clock))) {
-            throw DomainException(CommonErrorCode.INVALID_INPUT, "생년월일이 오늘보다 뒤입니다.")
-        }
+        validate(input)
 
         val created = repository.findByRequestKey(requestKey) == null && create(requestKey, input, concernCategory)
         val analysis = findVisible(requestKey)
@@ -53,30 +52,39 @@ class SajuAnalysisService(
         if (repository.restart(requestKey, now, now.minus(properties.staleAfter)) == 1) {
             return start(findVisible(requestKey))
         }
-        return analysis.toView()
+        return view(analysis)
     }
 
-    fun get(requestKey: String): SajuAnalysisView = findVisible(requestKey).toView()
+    fun get(requestKey: String): SajuAnalysisView = view(findVisible(requestKey))
 
     fun wishSuggestions(requestKey: String): WishSuggestions? {
         val analysis = findVisible(requestKey)
         if (analysis.status != AnalysisStatus.COMPLETED) {
             throw DomainException(SajuErrorCode.SAJU_ANALYSIS_NOT_COMPLETED)
         }
-        return analysis.toView().result?.wishSuggestions
+        return view(analysis).result?.wishSuggestions
     }
+
+    internal fun validate(input: SajuInput) {
+        if (input.solarBirthDate.isAfter(businessDay.today())) {
+            throw DomainException(CommonErrorCode.INVALID_INPUT, "생년월일이 오늘보다 뒤입니다.")
+        }
+    }
+
+    internal fun newAnalysis(requestKey: String, input: SajuInput, concernCategory: ConcernCategory?, memberId: Long? = null) =
+        SajuAnalysis(requestKey, concernCategory, properties.targetYear, SajuInputSnapshot.of(input), now(), memberId = memberId)
 
     /** @return 이 요청이 만들었으면 true, 같은 키로 동시에 온 다른 요청이 먼저 만들었으면 false */
     private fun create(requestKey: String, input: SajuInput, concernCategory: ConcernCategory?): Boolean =
         try {
-            val analysis = SajuAnalysis(requestKey, concernCategory, properties.targetYear, SajuInputSnapshot.of(input), now())
+            val analysis = newAnalysis(requestKey, input, concernCategory)
             repository.saveAndFlush(analysis)
             true
         } catch (e: DataIntegrityViolationException) {
             false
         }
 
-    private fun start(analysis: SajuAnalysis): SajuAnalysisView {
+    internal fun start(analysis: SajuAnalysis): SajuAnalysisView {
         val id = analysis.id
         val attempt = analysis.attempt
         if (executor.submit { runner.run(id, attempt) }) {
@@ -92,10 +100,10 @@ class SajuAnalysisService(
         repository.findByRequestKey(requestKey)?.takeIf { it.memberId == null }
             ?: throw DomainException(SajuErrorCode.SAJU_ANALYSIS_NOT_FOUND)
 
-    private fun SajuAnalysis.toView(): SajuAnalysisView = SajuAnalysisView(
-        requestKey = requestKey,
-        status = status,
-        result = result?.let { jsonMapper.readValue(it, SajuAnalysisResult::class.java) },
+    internal fun view(analysis: SajuAnalysis): SajuAnalysisView = SajuAnalysisView(
+        requestKey = analysis.requestKey,
+        status = analysis.status,
+        result = analysis.result?.let { jsonMapper.readValue(it, SajuAnalysisResult::class.java) },
     )
 
     private fun now(): LocalDateTime = LocalDateTime.now(clock)
