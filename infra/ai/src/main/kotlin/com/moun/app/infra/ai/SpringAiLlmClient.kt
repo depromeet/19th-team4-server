@@ -7,6 +7,7 @@ import org.springframework.ai.chat.model.ChatModel
 import org.springframework.beans.factory.DisposableBean
 import org.springframework.stereotype.Component
 import tools.jackson.core.JacksonException
+import java.time.Duration
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -16,7 +17,9 @@ import java.util.concurrent.TimeoutException
  * Spring AI로 [LlmClient]를 구현한다. 어떤 제공사를 쓸지는 의존성에 넣은 starter와 설정(ai.yml)이 정한다.
  *
  * - 응답 형식: 제공사가 JSON 스키마 강제를 지원하면 그것을 쓰고, 아니면 Spring AI가 프롬프트에 형식 지시를 붙인다.
- * - 시간 제한: 호출을 가상 스레드에서 돌리고 [LlmRequest.timeout]이 지나면 중단한다. SDK의 재시도도 이 시간 안에 든다.
+ * - 시간 제한: 호출을 가상 스레드에서 돌리고, [LlmRequest.timeout]이 지나면 기다리기를 멈추고 작업 취소(인터럽트)를 요청한 뒤
+ *   [LlmTimeoutException]을 던진다. 이미 보낸 HTTP 요청과 SDK의 재시도는 인터럽트에 반응할 때까지 계속될 수 있다.
+ *   남은 시간이 없으면 요청을 보내지 않는다.
  * - 로그: 목적, 걸린 시간, 결과만 남긴다. 프롬프트와 응답 본문은 남기지 않는다.
  */
 @Component
@@ -30,6 +33,10 @@ class SpringAiLlmClient(
 
     override fun <T : Any> generate(request: LlmRequest, responseType: Class<T>): T {
         val startedAt = System.nanoTime()
+        // 보낸 뒤 취소하면 비용만 들고 결과는 버려지므로, 남은 시간이 없으면 보내지 않는다
+        if (request.timeout <= Duration.ZERO) {
+            throw failed(request, startedAt, LlmTimeoutException(request.purpose, request.timeout))
+        }
         val future = executor.submit<T?> { call(request, responseType) }
         try {
             val result = future.get(request.timeout.toMillis(), TimeUnit.MILLISECONDS)

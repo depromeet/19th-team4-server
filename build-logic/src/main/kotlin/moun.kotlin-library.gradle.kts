@@ -51,4 +51,6 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform {
         if (!includeLlmTests) excludeTags("llm")
     }
+    // API 키(환경변수)는 태스크 입력이 아니라서, 키만 넣고 다시 돌리면 이전 결과(실호출을 건너뛴 결과)를 재사용한다
+    if (includeLlmTests) outputs.upToDateWhen { false }
 }

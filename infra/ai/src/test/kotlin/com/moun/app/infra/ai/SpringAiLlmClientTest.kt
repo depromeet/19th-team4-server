@@ -3,11 +3,14 @@ package com.moun.app.infra.ai
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.ai.chat.messages.AssistantMessage
 import org.springframework.ai.chat.model.ChatModel
 import org.springframework.ai.chat.model.ChatResponse
 import org.springframework.ai.chat.model.Generation
 import org.springframework.ai.chat.prompt.Prompt
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import java.time.Duration
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -66,6 +69,27 @@ class SpringAiLlmClientTest {
 
         assertEquals("test.answer", error.purpose)
         assertFalse(error.stackTraceToString().contains("개인정보가 담긴 응답 문장"))
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension::class)
+    fun `응답을 읽지 못해도 로그에 프롬프트와 응답 본문이 남지 않는다`(output: CapturedOutput) {
+        val model = FakeChatModel { "개인정보가 담긴 응답 문장" }
+
+        assertThrows<LlmResponseException> { client(model).generate<Answer>(request(user = "1990-06-15 10:00 출생")) }
+
+        assertContains(output.all, "LLM 호출 실패: purpose=test.answer")
+        assertFalse(output.all.contains("개인정보가 담긴 응답 문장"))
+        assertFalse(output.all.contains("1990-06-15"))
+    }
+
+    @Test
+    fun `남은 시간이 없으면 요청을 보내지 않고 LlmTimeoutException을 던진다`() {
+        var called = false
+        val model = FakeChatModel { called = true; """{"name":"갑자","score":70}""" }
+
+        assertThrows<LlmTimeoutException> { client(model).generate<Answer>(request(timeout = Duration.ZERO)) }
+        assertFalse(called)
     }
 
     @Test
