@@ -20,7 +20,7 @@ object SajuTables {
      */
     private const val EPOCH_DAY_SEXAGENARY_INDEX = 17
 
-    /** 그날의 일주(일진). 날짜 차이를 60으로 나눈 나머지로 정해진다. 자시를 어느 날로 볼지는 호출하는 쪽이 날짜로 정한다. */
+    /** 그날의 일주(일진). 날짜 차이를 60으로 나눈 나머지로 정해진다. 출생 일주를 구할 날짜는 [JasiRule.dayOf]로 정한다. */
     fun dayPillar(date: LocalDate): Pillar =
         Pillar.ofSexagenary(Math.floorMod(date.toEpochDay() + EPOCH_DAY_SEXAGENARY_INDEX, Pillar.SEXAGENARY_SIZE.toLong()).toInt())
 

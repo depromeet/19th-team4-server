@@ -33,7 +33,8 @@ class SajuTablesTest {
     @TestFactory
     fun `표본의 일주를 모두 맞힌다`(): List<DynamicTest> = PillarFixtures.all.map { fixture ->
         dynamicTest(fixture.name) {
-            assertEquals(fixture.expected.day, SajuTables.dayPillar(fixture.input.solarDate))
+            // 23시 30분 이후 출생은 자시 규칙으로 다음 날 일주다
+            assertEquals(fixture.expected.day, SajuTables.dayPillar(JasiRule.dayOf(fixture.input)))
         }
     }
 

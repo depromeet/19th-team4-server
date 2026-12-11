@@ -136,6 +136,41 @@ class PillarValidatorTest {
         assertEquals(listOf(PillarViolation.HOUR_PRESENCE_MISMATCH), assertIs<PillarValidation.Failed>(extraHour).violations)
     }
 
+    @Test
+    fun `23시 30분 이후 출생은 다음 날 일주와 다음 날 일간으로 정한 자시로 검사한다`() {
+        // 1990-06-15 23:30 → 보정 후 23시, 다음 날(06-16) 임자일의 경자시
+        val result = PillarValidator.validate(input.copy(birthTime = LocalTime.of(23, 30)), pillars("경오", "임오", "임자", "경자"))
+
+        val passed = assertIs<PillarValidation.Passed>(result)
+        assertFalse(passed.dayCorrected)
+    }
+
+    @Test
+    fun `23시 30분 이후 출생에 당일 일주를 주면 다음 날 일주로 고친다`() {
+        // 야자시처럼 일주를 당일(신해)로 준 답. 시주(경자)는 다음 날 일간 기준이라 맞다
+        val result = PillarValidator.validate(input.copy(birthTime = LocalTime.of(23, 30)), pillars("경오", "임오", "신해", "경자"))
+
+        val passed = assertIs<PillarValidation.Passed>(result)
+        assertEquals(Pillar.parse("임자"), passed.pillars.day)
+        assertTrue(passed.dayCorrected)
+    }
+
+    @Test
+    fun `23시 30분 전 출생은 보정 후 해시라 그날 일주로 검사한다`() {
+        // 1990-06-15 23:10 → 보정 후 22:40, 신해일의 기해시
+        val result = PillarValidator.validate(input.copy(birthTime = LocalTime.of(23, 10)), pillars("경오", "임오", "신해", "기해"))
+
+        assertFalse(assertIs<PillarValidation.Passed>(result).dayCorrected)
+    }
+
+    @Test
+    fun `0시 30분 전 출생은 이미 그날이 시작된 자시로 검사한다`() {
+        // 1990-06-15 00:10 → 보정 후 전날 23:40이지만 23시 환일로 06-15 신해일의 무자시
+        val result = PillarValidator.validate(input.copy(birthTime = LocalTime.of(0, 10)), pillars("경오", "임오", "신해", "무자"))
+
+        assertFalse(assertIs<PillarValidation.Passed>(result).dayCorrected)
+    }
+
     private fun pillars(year: String, month: String, day: String, hour: String?) =
         FourPillars(Pillar.parse(year), Pillar.parse(month), Pillar.parse(day), hour?.let(Pillar::parse))
 }

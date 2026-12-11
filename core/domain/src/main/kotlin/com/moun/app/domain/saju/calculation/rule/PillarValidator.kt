@@ -25,8 +25,9 @@ object PillarValidator {
             return PillarValidation.Failed(listOf(PillarViolation.HOUR_PRESENCE_MISMATCH))
         }
 
-        // 일주는 달력만으로 정해지므로 틀렸으면 코드 값으로 고치고, 아래 검사도 고친 값으로 한다.
-        val expectedDay = SajuTables.dayPillar(input.solarDate)
+        // 일주는 달력과 자시 규칙만으로 정해지므로 틀렸으면 코드 값으로 고치고, 아래 검사도 고친 값으로 한다.
+        // 23시 30분 이후 출생은 다음 날 일주라서 시주도 다음 날 일간으로 검사하게 된다.
+        val expectedDay = SajuTables.dayPillar(JasiRule.dayOf(input))
         val checked = if (pillars.day == expectedDay) pillars else pillars.copy(day = expectedDay)
 
         val violations = buildList {
