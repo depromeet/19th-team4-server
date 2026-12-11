@@ -1,0 +1,76 @@
+package com.moun.app.api.wish.service
+
+import com.moun.app.api.saju.profile.service.SajuProfileReader
+import com.moun.app.api.wish.config.WishProperties
+import com.moun.app.domain.common.time.BusinessDay
+import com.moun.app.domain.wish.entity.Wish
+import com.moun.app.domain.wish.entity.WishStatus
+import com.moun.app.domain.wish.error.WishErrorCode
+import com.moun.app.domain.wish.event.WishStarted
+import com.moun.app.domain.wish.repository.WishRepository
+import com.moun.app.support.error.CommonErrorCode
+import com.moun.app.support.error.DomainException
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.stereotype.Service
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
+import org.springframework.transaction.support.TransactionTemplate
+
+@Service
+class WishService(
+    private val repository: WishRepository,
+    private val properties: WishProperties,
+    private val businessDay: BusinessDay,
+    private val events: ApplicationEventPublisher,
+    private val profiles: SajuProfileReader,
+    transactionManager: PlatformTransactionManager,
+) {
+    private val transaction = TransactionTemplate(transactionManager).apply {
+        propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
+    }
+
+    fun start(memberId: Long, content: String): WishView {
+        val normalized = content.trim()
+        if (normalized.codePointCount(0, normalized.length) !in 1..properties.contentMaxLength) {
+            throw DomainException(CommonErrorCode.INVALID_INPUT)
+        }
+
+        return try {
+            requireNotNull(transaction.execute {
+                findActive(memberId)?.let { return@execute it.requireSameContent(normalized) }
+                val element = profiles.requireByMemberId(memberId).calculation.lackingElement
+                val wish = insert(Wish(memberId, normalized, businessDay.today(), element)).toView()
+                events.publishEvent(WishStarted(wish.id, wish.memberId, wish.element, wish.startedOn))
+                wish
+            })
+        } catch (e: WishInsertFailed) {
+            // 새 트랜잭션에서 먼저 커밋된 소원을 읽는다.
+            val active = transaction.execute { findActive(memberId) } ?: throw e.failure
+            active.requireSameContent(normalized)
+        }
+    }
+
+    fun findActive(memberId: Long): WishView? = repository.findByActiveMemberId(memberId)?.toView()
+
+    fun countFulfilled(memberId: Long): Long = repository.countByMemberIdAndStatus(memberId, WishStatus.FULFILLED)
+
+    private fun insert(wish: Wish): Wish =
+        try {
+            repository.saveAndFlush(wish)
+        } catch (e: DataIntegrityViolationException) {
+            // 이벤트 리스너의 오류는 소원 INSERT 경합 복구 대상이 아니다.
+            throw WishInsertFailed(e)
+        }
+
+    private fun WishView.requireSameContent(content: String): WishView {
+        if (this.content != content) {
+            throw DomainException(WishErrorCode.WISH_ALREADY_EXISTS)
+        }
+        return this
+    }
+
+    private fun Wish.toView(): WishView = WishView(id, memberId, content, startedOn, element.name)
+
+    private class WishInsertFailed(val failure: DataIntegrityViolationException) : RuntimeException(failure)
+}
