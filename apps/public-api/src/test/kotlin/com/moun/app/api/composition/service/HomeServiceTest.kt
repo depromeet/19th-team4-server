@@ -1,6 +1,7 @@
 package com.moun.app.api.composition.service
 
 import com.moun.app.api.mission.service.DailyMissionService
+import com.moun.app.api.mission.service.DailyMissionSummary
 import com.moun.app.api.stone.dto.StoneResponse
 import com.moun.app.api.stone.service.StoneQueryService
 import com.moun.app.api.wish.service.WishService
@@ -8,6 +9,7 @@ import com.moun.app.api.wish.service.WishView
 import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.mission.entity.DailyMissionStatus
 import com.moun.app.domain.stone.entity.StoneStatus
+import com.moun.app.domain.stone.entity.StoneType
 import com.moun.app.domain.wish.error.WishErrorCode
 import com.moun.app.support.error.DomainException
 import io.mockk.confirmVerified
@@ -47,16 +49,12 @@ class HomeServiceTest {
     @Test
     fun `쌓은 순서대로 돌을 보여 주고 당일 개운법 요약을 사용한다`() {
         every { wishes.findActive(7) } returns WishView(9, 7, "일찍 일어나기", today.minusDays(1), "WOOD")
-        val foundation = stone(StoneStatus.STACKED, 0)
-        val stackedMission = stone(StoneStatus.STACKED, 1)
-        val receivedMission = stone(StoneStatus.RECEIVED, null)
+        val foundation = StoneResponse(11, 9, StoneType.FOUNDATION, StoneStatus.STACKED, 0, "WOOD", today.minusDays(1), null)
+        val stackedMission = StoneResponse(12, 9, StoneType.MISSION, StoneStatus.STACKED, 1, "WOOD", today.minusDays(1), 1)
+        val receivedMission = StoneResponse(13, 9, StoneType.MISSION, StoneStatus.RECEIVED, null, "WOOD", today, 2)
         every { stones.listForWish(9, 7) } returns listOf(stackedMission, receivedMission, foundation)
-        every { missions.getOrAssignSummary(7, today) } returns mockk {
-            every { id } returns 13
-            every { name } returns "산책"
-            every { missionDate } returns today
-            every { status } returns DailyMissionStatus.ASSIGNED
-        }
+        every { missions.getOrAssignSummary(7, today) } returns
+            DailyMissionSummary(2, "산책", today, DailyMissionStatus.COMPLETED)
 
         val home = service.get(7)
 
@@ -65,13 +63,8 @@ class HomeServiceTest {
         assertEquals(listOf(receivedMission), home.receivedStones)
         assertEquals(2, home.stackedStoneCount)
         assertEquals("산책", home.dailyMission.name)
-        assertEquals(DailyMissionStatus.ASSIGNED, home.dailyMission.status)
+        assertEquals(DailyMissionStatus.COMPLETED, home.dailyMission.status)
         verify(exactly = 1) { missions.getOrAssignSummary(7, today) }
         confirmVerified(missions)
-    }
-
-    private fun stone(stoneStatus: StoneStatus, order: Int?): StoneResponse = mockk {
-        every { status } returns stoneStatus
-        every { stackOrder } returns order
     }
 }
