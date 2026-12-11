@@ -15,7 +15,8 @@ class CommonErrorCodeTest {
     fun `상수마다 코드 문자열과 분류가 정해진 값과 같다`() {
         val expected = mapOf(
             "INVALID_INPUT" to ErrorType.INVALID_INPUT,
-            "UNAUTHENTICATED" to ErrorType.UNAUTHENTICATED,
+            "MISSING_ACCESS_TOKEN" to ErrorType.UNAUTHENTICATED,
+            "INVALID_ACCESS_TOKEN" to ErrorType.UNAUTHENTICATED,
             "FORBIDDEN" to ErrorType.FORBIDDEN,
             "NOT_FOUND" to ErrorType.NOT_FOUND,
             "INTERNAL_ERROR" to ErrorType.INTERNAL,
