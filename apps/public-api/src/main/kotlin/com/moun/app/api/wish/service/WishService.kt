@@ -32,13 +32,13 @@ class WishService(
 
     fun start(memberId: Long, content: String): WishView {
         val normalized = content.trim()
+        if (normalized.codePointCount(0, normalized.length) !in 1..properties.contentMaxLength) {
+            throw DomainException(CommonErrorCode.INVALID_INPUT)
+        }
 
         return try {
             requireNotNull(transaction.execute {
                 findActive(memberId)?.let { return@execute it.requireSameContent(normalized) }
-                if (normalized.codePointCount(0, normalized.length) !in 1..properties.contentMaxLength) {
-                    throw DomainException(CommonErrorCode.INVALID_INPUT)
-                }
                 val element = profiles.requireByMemberId(memberId).calculation.lackingElement
                 val wish = insert(Wish(memberId, normalized, businessDay.today(), element)).toView()
                 events.publishEvent(WishStarted(wish.id, wish.memberId, wish.element, wish.startedOn))

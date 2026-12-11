@@ -77,8 +77,10 @@ class WishServiceTest {
 
         assertEquals(WishView(wish.id, member.id, "건강하기", LocalDate.of(2026, 12, 12), "WOOD"), wish)
         every { profiles.requireByMemberId(member.id) } throws DomainException(SajuErrorCode.SAJU_PROFILE_NOT_FOUND)
-        val revisedLimit = service(properties = WishProperties(contentMaxLength = 1), profiles = profiles)
-        assertEquals(wish, revisedLimit.start(member.id, "건강하기"))
+        assertEquals(wish, service.start(member.id, "건강하기"))
+        assertEquals(CommonErrorCode.INVALID_INPUT, assertThrows<DomainException> {
+            service.start(member.id, "가".repeat(21))
+        }.errorCode)
         assertEquals(wish, service.findActive(member.id))
         assertNull(service.findActive(other.id))
         assertEquals(listOf(WishStarted(wish.id, member.id, "WOOD", wish.startedOn)), listener.events)
