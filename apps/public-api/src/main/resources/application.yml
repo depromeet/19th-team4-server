@@ -22,6 +22,15 @@ auth:
     ttl: 30m
   refresh-token:
     ttl: 14d
+saju:
+  calculation:
+    # LLM 계산 하나(한 해의 흐름, 하루의 흐름)에 쓸 수 있는 시간. 다시 부르는 시간 포함
+    timeout: 6s
+  # 계산마다 쓸 구현. 기둥은 코드로 계산하고(rule), 흐름 점수는 LLM으로 구한다. 온톨로지가 준비되면 ontology로 바꾼다
+  engine:
+    pillars: rule
+    flow: llm
+    daily: llm
 
 ---
 spring:

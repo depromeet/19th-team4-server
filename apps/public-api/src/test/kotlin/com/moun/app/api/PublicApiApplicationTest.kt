@@ -1,7 +1,11 @@
 package com.moun.app.api
 
+import com.moun.app.api.saju.calculation.SajuCalculation
 import com.moun.app.domain.common.config.JpaConfig
 import com.moun.app.domain.common.time.BusinessDay
+import com.moun.app.domain.saju.calculation.port.DailyFlowCalculator
+import com.moun.app.domain.saju.calculation.port.FlowScoreCalculator
+import com.moun.app.domain.saju.calculation.port.PillarCalculator
 import com.moun.app.infra.ai.LlmClient
 import com.moun.app.support.testsupport.db.MySqlTestContainer
 import org.junit.jupiter.api.Test
@@ -51,5 +55,13 @@ class PublicApiApplicationTest {
     @Test
     fun `API 키가 없어도 뜨고 LlmClient를 주입받는다`() {
         assertTrue(context.getBeanNamesForType(LlmClient::class.java).isNotEmpty())
+    }
+
+    @Test
+    fun `사주 계산은 기둥을 코드로, 흐름 점수를 LLM으로 구한다`() {
+        assertEquals("rule:v1", context.getBean(PillarCalculator::class.java).engineId)
+        assertEquals("llm:v1", context.getBean(FlowScoreCalculator::class.java).engineId)
+        assertEquals("llm:v1", context.getBean(DailyFlowCalculator::class.java).engineId)
+        assertTrue(context.getBeanNamesForType(SajuCalculation::class.java).isNotEmpty())
     }
 }
