@@ -4,6 +4,7 @@ import com.moun.app.api.wish.config.WishProperties
 import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.saju.calculation.ganji.FiveElement
 import com.moun.app.domain.wish.entity.Wish
+import com.moun.app.domain.wish.entity.WishStatus
 import com.moun.app.domain.wish.error.WishErrorCode
 import com.moun.app.domain.wish.event.WishStarted
 import com.moun.app.domain.wish.repository.WishRepository
@@ -49,6 +50,8 @@ class WishService(
     }
 
     fun findActive(memberId: Long): WishView? = repository.findByActiveMemberId(memberId)?.toView()
+
+    fun countFulfilled(memberId: Long): Long = repository.countByMemberIdAndStatus(memberId, WishStatus.FULFILLED)
 
     private fun insert(wish: Wish): Wish =
         try {
