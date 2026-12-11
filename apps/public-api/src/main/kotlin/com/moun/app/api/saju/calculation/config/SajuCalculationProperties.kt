@@ -8,5 +8,5 @@ import java.time.Duration
  */
 @ConfigurationProperties("saju.calculation")
 class SajuCalculationProperties(
-    val timeout: Duration = Duration.ofSeconds(6),
+    val timeout: Duration = Duration.ofSeconds(20),
 )
