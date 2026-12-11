@@ -1,8 +1,8 @@
 package com.moun.app.api.wish.service
 
+import com.moun.app.api.saju.profile.service.SajuProfileReader
 import com.moun.app.api.wish.config.WishProperties
 import com.moun.app.domain.common.time.BusinessDay
-import com.moun.app.domain.saju.calculation.ganji.FiveElement
 import com.moun.app.domain.wish.entity.Wish
 import com.moun.app.domain.wish.entity.WishStatus
 import com.moun.app.domain.wish.error.WishErrorCode
@@ -23,21 +23,23 @@ class WishService(
     private val properties: WishProperties,
     private val businessDay: BusinessDay,
     private val events: ApplicationEventPublisher,
+    private val profiles: SajuProfileReader,
     transactionManager: PlatformTransactionManager,
 ) {
     private val transaction = TransactionTemplate(transactionManager).apply {
         propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
     }
 
-    fun start(memberId: Long, content: String, element: FiveElement): WishView {
+    fun start(memberId: Long, content: String): WishView {
         val normalized = content.trim()
-        if (normalized.codePointCount(0, normalized.length) !in 1..properties.contentMaxLength) {
-            throw DomainException(CommonErrorCode.INVALID_INPUT)
-        }
 
         return try {
             requireNotNull(transaction.execute {
                 findActive(memberId)?.let { return@execute it.requireSameContent(normalized) }
+                if (normalized.codePointCount(0, normalized.length) !in 1..properties.contentMaxLength) {
+                    throw DomainException(CommonErrorCode.INVALID_INPUT)
+                }
+                val element = profiles.requireByMemberId(memberId).calculation.lackingElement
                 val wish = insert(Wish(memberId, normalized, businessDay.today(), element)).toView()
                 events.publishEvent(WishStarted(wish.id, wish.memberId, wish.element, wish.startedOn))
                 wish

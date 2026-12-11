@@ -1,13 +1,13 @@
 package com.moun.app.api.wish.service
 
-import com.moun.app.api.common.security.AuthMember
-import com.moun.app.api.composition.onboarding.OnboardingService
-import com.moun.app.api.composition.onboarding.OnboardingStatus
+import com.moun.app.api.saju.profile.service.SajuProfileReader
+import com.moun.app.api.saju.profile.service.SajuProfileView
 import com.moun.app.api.wish.config.WishProperties
 import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.member.entity.Member
 import com.moun.app.domain.member.repository.MemberRepository
 import com.moun.app.domain.saju.calculation.ganji.FiveElement
+import com.moun.app.domain.saju.error.SajuErrorCode
 import com.moun.app.domain.wish.entity.Wish
 import com.moun.app.domain.wish.error.WishErrorCode
 import com.moun.app.domain.wish.event.WishStarted
@@ -16,6 +16,8 @@ import com.moun.app.support.error.CommonErrorCode
 import com.moun.app.support.error.DomainException
 import com.moun.app.support.testsupport.db.DatabaseCleaner
 import com.moun.app.support.testsupport.db.MySqlTestContainer
+import io.mockk.every
+import io.mockk.mockk
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -68,21 +70,20 @@ class WishServiceTest {
     fun `소원을 정규화하고 서울 날짜로 생성하며 같은 내용은 다시 발행하지 않는다`() {
         val member = members.save(Member())
         val other = members.save(Member())
-        val service = service()
-        val onboarding = OnboardingService(service)
+        val profiles = reader()
+        val service = service(profiles = profiles)
 
-        assertEquals(OnboardingStatus(true, false), onboarding.read(AuthMember(member.id), true))
-        val wish = service.start(member.id, "  건강하기  ", FiveElement.WOOD)
+        val wish = service.start(member.id, "  건강하기  ")
 
         assertEquals(WishView(wish.id, member.id, "건강하기", LocalDate.of(2026, 12, 12), "WOOD"), wish)
-        assertEquals(wish, service.start(member.id, "건강하기", FiveElement.FIRE))
+        every { profiles.requireByMemberId(member.id) } throws DomainException(SajuErrorCode.SAJU_PROFILE_NOT_FOUND)
+        val revisedLimit = service(properties = WishProperties(contentMaxLength = 1), profiles = profiles)
+        assertEquals(wish, revisedLimit.start(member.id, "건강하기"))
         assertEquals(wish, service.findActive(member.id))
         assertNull(service.findActive(other.id))
-        assertEquals(OnboardingStatus(true, true), onboarding.read(AuthMember(member.id), true))
-        assertEquals(OnboardingStatus(false, false), onboarding.read(AuthMember(other.id), false))
         assertEquals(listOf(WishStarted(wish.id, member.id, "WOOD", wish.startedOn)), listener.events)
         assertEquals(WishErrorCode.WISH_ALREADY_EXISTS, assertThrows<DomainException> {
-            service.start(member.id, "일찍 자기", FiveElement.WOOD)
+            service.start(member.id, "일찍 자기")
         }.errorCode)
     }
 
@@ -92,12 +93,12 @@ class WishServiceTest {
         val limited = service(properties = WishProperties(contentMaxLength = 2))
         for (content in listOf(" \t ", "가 나")) {
             assertEquals(CommonErrorCode.INVALID_INPUT, assertThrows<DomainException> {
-                limited.start(memberId, content, FiveElement.FIRE)
+                limited.start(memberId, content)
             }.errorCode)
         }
         assertNull(limited.findActive(memberId))
         assertEquals(emptyList(), listener.events)
-        assertEquals("가🌱", limited.start(memberId, " 가🌱 ", FiveElement.FIRE).content)
+        assertEquals("가🌱", limited.start(memberId, " 가🌱 ").content)
     }
 
     @ParameterizedTest
@@ -121,7 +122,7 @@ class WishServiceTest {
 
         val results = Executors.newFixedThreadPool(2).use { executor ->
             contents.map { content ->
-                executor.submit<Result<WishView>> { runCatching { service.start(memberId, content, FiveElement.WATER) } }
+                executor.submit<Result<WishView>> { runCatching { service.start(memberId, content) } }
             }.map { it.get(20, TimeUnit.SECONDS) }
         }
 
@@ -145,12 +146,12 @@ class WishServiceTest {
         listener.failure = failure
 
         assertSame(failure, assertThrows<DataIntegrityViolationException> {
-            service.start(memberId, "건강하기", FiveElement.WATER)
+            service.start(memberId, "건강하기")
         })
         assertNull(service.findActive(memberId))
 
         listener.failure = null
-        val retry = service.start(memberId, "건강하기", FiveElement.WATER)
+        val retry = service.start(memberId, "건강하기")
         assertEquals(retry, service.findActive(memberId))
         assertEquals(2, listener.events.size)
     }
@@ -158,7 +159,16 @@ class WishServiceTest {
     private fun service(
         wishRepository: WishRepository = repository,
         properties: WishProperties = WishProperties(),
-    ): WishService = WishService(wishRepository, properties, BusinessDay(clock), publisher, transactionManager)
+        profiles: SajuProfileReader = reader(),
+    ): WishService = WishService(wishRepository, properties, BusinessDay(clock), publisher, profiles, transactionManager)
+
+    private fun reader(): SajuProfileReader {
+        val profile = mockk<SajuProfileView>()
+        every { profile.calculation.lackingElement } returns FiveElement.WOOD
+        return mockk<SajuProfileReader>().also {
+            every { it.requireByMemberId(any()) } returns profile
+        }
+    }
 
     @TestConfiguration
     class ListenerConfiguration {

@@ -5,6 +5,7 @@ import com.moun.app.api.saju.profile.service.SajuProfileReader
 import com.moun.app.api.saju.profile.service.SajuProfileService
 import com.moun.app.domain.member.entity.Member
 import com.moun.app.domain.member.repository.MemberRepository
+import com.moun.app.domain.stone.repository.StoneRepository
 import com.moun.app.domain.saju.entity.AnalysisStatus
 import com.moun.app.infra.ai.LlmClient
 import com.moun.app.support.error.DomainException
@@ -63,6 +64,9 @@ class SajuAnalysisApiTest {
 
     @Autowired
     private lateinit var accessTokenIssuer: AccessTokenIssuer
+
+    @Autowired
+    private lateinit var stones: StoneRepository
 
     @Autowired
     private lateinit var profiles: SajuProfileService
@@ -344,6 +348,64 @@ class SajuAnalysisApiTest {
         assertEquals(2, repository.findByRequestKey(editKey)?.attempt)
     }
 
+    @Test
+    fun `인증된 회원만 소원을 만들고 저장된 본인의 주춧돌을 받는다`() {
+        val owner = member()
+        val other = member()
+        val body = """{"content":"  건강하기  ","memberId":$other}"""
+
+        assertError(request("POST", "/wishes", json = body), 401, "MISSING_ACCESS_TOKEN")
+        assertError(request("POST", "/wishes", other, body), 404, "SAJU_PROFILE_NOT_FOUND")
+        profiles.claim(owner, completedAnalysis())
+
+        val created = request("POST", "/wishes", owner, body)
+        assertEquals(201, created.status, created.raw)
+        assertEquals(201, created.body["status"].asInt())
+        val data = created.body["data"]
+        val wish = data["wish"]
+        assertEquals(owner, wish["memberId"].asLong())
+        assertEquals("건강하기", wish["content"].asString())
+        assertEquals("FIRE", wish["element"].asString())
+
+        val foundation = data["foundationStone"]
+        val persisted = stones.findById(foundation["id"].asLong()).orElseThrow()
+        assertEquals(owner, persisted.memberId)
+        assertEquals(wish["id"].asLong(), foundation["wishId"].asLong())
+        assertEquals(persisted.wishId, foundation["wishId"].asLong())
+        assertEquals("FOUNDATION", foundation["type"].asString())
+        assertEquals("STACKED", foundation["status"].asString())
+        assertEquals(0, foundation["stackOrder"].asInt())
+        assertEquals(wish["element"], foundation["element"])
+        assertEquals(wish["startedOn"], foundation["stoneDate"])
+        assertEquals(created.body, request("POST", "/wishes", owner, body).body)
+        assertError(request("POST", "/wishes", owner, """{"content":"일찍 자기"}"""), 409, "WISH_ALREADY_EXISTS")
+    }
+
+    @Test
+    fun `온보딩은 인증된 회원의 사주와 활성 소원 여부를 반환한다`() {
+        val owner = member()
+        val other = member()
+
+        assertError(request("GET", "/me/onboarding"), 401, "MISSING_ACCESS_TOKEN")
+        assertOnboarding(owner, hasProfile = false, hasWish = false)
+        profiles.claim(owner, completedAnalysis())
+        assertOnboarding(owner, hasProfile = true, hasWish = false)
+
+        val created = request("POST", "/wishes", owner, """{"content":"건강하기"}""")
+        assertEquals(201, created.status, created.raw)
+        assertOnboarding(owner, hasProfile = true, hasWish = true)
+        assertOnboarding(other, hasProfile = false, hasWish = false)
+    }
+
+    private fun assertOnboarding(memberId: Long, hasProfile: Boolean, hasWish: Boolean) {
+        val result = request("GET", "/me/onboarding", memberId)
+        assertEquals(200, result.status, result.raw)
+        assertEquals(200, result.body["status"].asInt())
+        val data = result.body["data"]
+        assertEquals(hasProfile, data["hasSajuProfile"].booleanValue())
+        assertEquals(hasWish, data["hasActiveWish"].booleanValue())
+    }
+
     private fun member(): Long = members.saveAndFlush(Member()).id
 
     private fun claimBody(key: String): String = """{"requestKey":"$key"}"""
@@ -371,6 +433,10 @@ class SajuAnalysisApiTest {
 
     private fun me(method: String, memberId: Long? = null, json: String? = null): Result {
         val path = if (method == "GET") "/me/saju/analysis" else "/me/saju"
+        return request(method, path, memberId, json)
+    }
+
+    private fun request(method: String, path: String, memberId: Long? = null, json: String? = null): Result {
         val request = HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
             .method(method, json?.let(HttpRequest.BodyPublishers::ofString) ?: HttpRequest.BodyPublishers.noBody())
             .header("Content-Type", "application/json")
