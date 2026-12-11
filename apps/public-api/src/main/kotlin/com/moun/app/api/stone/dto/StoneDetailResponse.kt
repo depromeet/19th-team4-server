@@ -1,0 +1,22 @@
+package com.moun.app.api.stone.dto
+
+import com.fasterxml.jackson.annotation.JsonInclude
+import io.swagger.v3.oas.annotations.media.Schema
+import java.time.LocalDate
+
+@Schema(oneOf = [StoneDetailResponse.Foundation::class, StoneDetailResponse.Mission::class])
+sealed interface StoneDetailResponse {
+    val date: LocalDate
+
+    data class Foundation(
+        override val date: LocalDate,
+        val content: String,
+    ) : StoneDetailResponse
+
+    data class Mission(
+        override val date: LocalDate,
+        val name: String,
+        @field:JsonInclude(JsonInclude.Include.NON_NULL)
+        val record: String?,
+    ) : StoneDetailResponse
+}

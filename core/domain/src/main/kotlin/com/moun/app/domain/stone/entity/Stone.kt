@@ -23,15 +23,32 @@ class Stone private constructor(
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     val type: StoneType,
-    @Enumerated(EnumType.STRING)
-    @Column(length = 20)
-    val status: StoneStatus,
-    val stackOrder: Int?,
-    val stackedAt: LocalDateTime?,
+    status: StoneStatus,
+    stackOrder: Int?,
+    stackedAt: LocalDateTime?,
 ) : BaseTimeEntity() {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    var status: StoneStatus = status
+        protected set
+
+    var stackOrder: Int? = stackOrder
+        protected set
+
+    var stackedAt: LocalDateTime? = stackedAt
+        protected set
+
+    fun stack(order: Int, placedAt: LocalDateTime) {
+        check(status == StoneStatus.RECEIVED)
+        require(order > 0)
+        status = StoneStatus.STACKED
+        stackOrder = order
+        stackedAt = placedAt
+    }
 
     companion object {
         fun foundation(wishId: Long, memberId: Long, element: String, date: LocalDate, placedAt: LocalDateTime): Stone =
