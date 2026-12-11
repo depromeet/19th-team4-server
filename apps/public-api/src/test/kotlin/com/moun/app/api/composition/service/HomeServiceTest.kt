@@ -43,7 +43,7 @@ class HomeServiceTest {
         val failure = assertFailsWith<DomainException> { service.get(7) }
 
         assertEquals(WishErrorCode.WISH_NOT_FOUND, failure.errorCode)
-        verify { listOf(stones, missions) wasNot Called }
+        confirmVerified(stones, missions)
     }
 
     @Test
