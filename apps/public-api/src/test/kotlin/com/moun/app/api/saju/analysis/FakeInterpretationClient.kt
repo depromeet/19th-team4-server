@@ -25,7 +25,6 @@ internal class FakeInterpretationClient(
             "concern" -> ConcernCard("차분히 준비해요", List(4) { "계획을 세워요" }, "계획", "무리")
             "wish-suggestions" -> WishSuggestions(
                 listOf("규칙적으로 운동하기", "책 한 권 읽기", "친구에게 연락하기"),
-                listOf("일찍 잠들기", "매일 걷기", "일기 쓰기"),
             )
             else -> error("Unexpected LLM call: ${request.purpose}")
         }

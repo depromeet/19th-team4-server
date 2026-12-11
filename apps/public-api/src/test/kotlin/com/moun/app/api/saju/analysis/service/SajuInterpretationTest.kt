@@ -34,7 +34,7 @@ class SajuInterpretationTest {
             ready.countDown()
             check(ready.await(2, TimeUnit.SECONDS))
             if (request.purpose.endsWith("wish-suggestions") && wishes.incrementAndGet() == 1) {
-                WishSuggestions(List(3) { "같은 소원" }, List(3) { "같은 소원" })
+                WishSuggestions(List(3) { "같은 소원" })
             } else {
                 null
             }

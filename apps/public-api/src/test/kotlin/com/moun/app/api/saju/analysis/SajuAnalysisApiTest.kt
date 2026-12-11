@@ -158,7 +158,19 @@ class SajuAnalysisApiTest {
         assertEquals(200, suggestions.status, suggestions.raw)
         assertEquals(result["wishSuggestions"], suggestions.body["data"])
         assertEquals(3, suggestions.body["data"]["main"].size())
-        assertEquals(3, suggestions.body["data"]["more"].size())
+        assertEquals(0, suggestions.body["data"]["more"].size())
+    }
+
+    @Test
+    fun `새 분석과 수정에는 고민 분야가 필요하다`() {
+        val withoutConcern = body().replace(""","concernCategory":"CAREER"""", "")
+        val nullConcern = body().replace(""""CAREER"""", "null")
+        val memberId = members.saveAndFlush(Member()).id
+
+        for (input in listOf(withoutConcern, nullConcern)) {
+            assertError(post(input), 400, "INVALID_INPUT")
+            assertError(me("PUT", memberId, input), 400, "INVALID_INPUT")
+        }
     }
 
     @Test
@@ -200,8 +212,8 @@ class SajuAnalysisApiTest {
     }
 
     @Test
-    fun `출생 시각과 고민 분야는 빼도 된다`() {
-        val json = """{"requestKey":"${UUID.randomUUID()}","name":"김하늘","gender":"FEMALE","birthDate":"2001-01-18","calendarType":"SOLAR"}"""
+    fun `출생 시각은 빼도 된다`() {
+        val json = """{"requestKey":"${UUID.randomUUID()}","name":"김하늘","gender":"FEMALE","birthDate":"2001-01-18","calendarType":"SOLAR","concernCategory":"CAREER"}"""
 
         assertEquals(202, post(json).status)
     }
