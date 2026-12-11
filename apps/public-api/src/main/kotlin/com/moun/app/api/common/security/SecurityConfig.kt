@@ -53,6 +53,7 @@ class SecurityConfig {
         val publicPaths: RequestMatcher = OrRequestMatcher(
             listOf(
                 "/auth/**",
+                "/saju/analyses/**",
                 "/actuator/health/**",
                 "/actuator/prometheus",
                 "/swagger-ui.html",

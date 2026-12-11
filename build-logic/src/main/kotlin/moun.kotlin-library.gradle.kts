@@ -43,6 +43,14 @@ plugins.withId("java-test-fixtures") {
     }
 }
 
+// 실제 LLM을 부르는 테스트(@Tag("llm"))는 비용이 들어 기본 실행과 CI에서 뺀다.
+// 돌릴 때: ANTHROPIC_API_KEY=... ./gradlew test -PllmTests
+val includeLlmTests = providers.gradleProperty("llmTests").isPresent
+
 tasks.withType<Test>().configureEach {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        if (!includeLlmTests) excludeTags("llm")
+    }
+    // API 키(환경변수)는 태스크 입력이 아니라서, 키만 넣고 다시 돌리면 이전 결과(실호출을 건너뛴 결과)를 재사용한다
+    if (includeLlmTests) outputs.upToDateWhen { false }
 }
