@@ -1,6 +1,7 @@
 package com.moun.app.api.mission.service
 
 import com.moun.app.api.fortune.service.DailyFortuneService
+import com.moun.app.api.mission.config.MissionProperties
 import com.moun.app.api.mission.dto.DailyMissionResponse
 import com.moun.app.api.wish.service.WishService
 import com.moun.app.domain.common.time.BusinessDay
@@ -40,6 +41,7 @@ class DailyMissionService(
     private val explanation: MissionExplanationGenerator,
     private val events: ApplicationEventPublisher,
     private val transactions: TransactionTemplate,
+    private val properties: MissionProperties,
     private val businessDay: BusinessDay,
 ) {
     fun getOrAssignSummary(memberId: Long, missionDate: LocalDate): DailyMissionSummary {
@@ -125,7 +127,7 @@ class DailyMissionService(
     }
 
     private fun recentTitles(memberId: Long, date: LocalDate): List<String> =
-        dailyMissions.findRecentMissionTitles(memberId, date.minusDays(7), date)
+        dailyMissions.findRecentMissionTitles(memberId, date.minusDays(properties.recentExcludeDays.toLong()), date)
 
     private fun detail(initial: DailyMission): DailyMissionResponse {
         var daily = initial
