@@ -11,6 +11,7 @@ import com.moun.app.domain.mission.entity.DailyMissionStatus
 import com.moun.app.domain.stone.entity.StoneStatus
 import com.moun.app.domain.stone.entity.StoneType
 import com.moun.app.domain.wish.error.WishErrorCode
+import com.moun.app.infra.ai.LlmResponseException
 import com.moun.app.support.error.DomainException
 import io.mockk.confirmVerified
 import io.mockk.every
@@ -23,6 +24,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 
 class HomeServiceTest {
     private val wishes = mockk<WishService>()
@@ -44,6 +46,15 @@ class HomeServiceTest {
 
         assertEquals(WishErrorCode.WISH_NOT_FOUND, failure.errorCode)
         confirmVerified(stones, missions)
+    }
+
+    @Test
+    fun `오늘의 개운법 생성 실패는 홈 오류로 전달된다`() {
+        every { wishes.findActive(7) } returns WishView(9, 7, "일찍 일어나기", today, "WOOD")
+        val failure = LlmResponseException("daily-mission", "잘못된 추천 형식")
+        every { missions.getOrAssignSummary(7, today) } throws failure
+
+        assertSame(failure, assertFailsWith<LlmResponseException> { service.get(7) })
     }
 
     @Test
