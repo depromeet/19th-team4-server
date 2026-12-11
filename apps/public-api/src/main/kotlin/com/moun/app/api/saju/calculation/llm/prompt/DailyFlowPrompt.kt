@@ -2,41 +2,54 @@ package com.moun.app.api.saju.calculation.llm.prompt
 
 import com.moun.app.domain.saju.calculation.ganji.FourPillars
 import com.moun.app.domain.saju.calculation.ganji.Pillar
+import com.moun.app.domain.saju.calculation.port.DailyFlowReading
+import com.moun.app.domain.saju.calculation.port.DailyFortuneText
+import com.moun.app.domain.saju.calculation.rule.SajuTables
 import java.time.LocalDate
 
-/** 하루의 시간대별 흐름을 구하는 프롬프트. 바꾸면 계산기의 engineId 숫자를 올린다 */
 object DailyFlowPrompt {
     const val PURPOSE = "saju.daily"
 
-    /** 시간대 이름(가안). 아침 05~11시, 낮 11~17시, 저녁 17~23시, 밤 23~05시 */
-    val TIME_SLOTS = listOf("아침", "낮", "저녁", "밤")
-
     val SYSTEM = """
-        너는 사주 명리로 한 사람의 하루 흐름을 시간대별 점수로 매긴다.
-
-        규칙
-        - 그날의 일진과 시간대가 일간과 오행 균형에 어떻게 작용하는지 본다.
-        - 시간대: 아침 05~11시, 낮 11~17시, 저녁 17~23시, 밤 23~05시
-        - 점수는 0~100이고 50이 보통이다. 시간대마다 차이가 드러나게 매긴다.
-
-        답
-        - morning, daytime, evening, night: 아침, 낮, 저녁, 밤의 흐름 점수
+        사주 계산 값과 그날의 일진으로 하루 흐름 점수와 운세를 쓴다.
+        morning(05~11시), daytime(11~17시), evening(17~23시), night(23~05시)은 0~100 정수다. 50이 보통이다.
+        headline(한 줄 운세), adviceTitle, adviceBody, goodPoint, cautionPoint, luckyItem, luckyColor, luckyDirection은 한국어로 쓴다.
+        adviceBody는 1000자 이내, 다른 문장은 각각 255자 이내다. 모든 필드를 채운다.
+        미래를 단정하는 표현을 피하고 일상에서 실천할 수 있는 조언을 쓴다.
     """.trimIndent()
 
     fun user(pillars: FourPillars, date: LocalDate, dayPillar: Pillar): String = buildString {
         appendLine(SajuPromptText.pillars(pillars))
+        appendLine("부족한 오행: ${SajuTables.lackingElement(pillars).korean}")
         append("날짜: $date (일진 $dayPillar)")
     }
 }
 
-/** LLM이 답하는 모양. 시간대마다 점수 하나 */
-data class TimeScoresAnswer(
-    val morning: Int,
-    val daytime: Int,
-    val evening: Int,
-    val night: Int,
+data class DailyFlowAnswer(
+    val morning: Int?,
+    val daytime: Int?,
+    val evening: Int?,
+    val night: Int?,
+    val headline: String,
+    val adviceTitle: String,
+    val adviceBody: String,
+    val goodPoint: String,
+    val cautionPoint: String,
+    val luckyItem: String,
+    val luckyColor: String,
+    val luckyDirection: String,
 ) {
-    /** 시간대 이름 → 점수. [DailyFlowPrompt.TIME_SLOTS] 순서다 */
-    fun toTimeScores(): Map<String, Int> =
-        DailyFlowPrompt.TIME_SLOTS.zip(listOf(morning, daytime, evening, night)).toMap(linkedMapOf())
+    fun toReading(): DailyFlowReading? {
+        val scores = linkedMapOf(
+            "아침" to (morning ?: return null),
+            "낮" to (daytime ?: return null),
+            "저녁" to (evening ?: return null),
+            "밤" to (night ?: return null),
+        )
+        val text = DailyFortuneText(
+            headline.trim(), adviceTitle.trim(), adviceBody.trim(), goodPoint.trim(), cautionPoint.trim(),
+            luckyItem.trim(), luckyColor.trim(), luckyDirection.trim(),
+        )
+        return DailyFlowReading(scores, text)
+    }
 }

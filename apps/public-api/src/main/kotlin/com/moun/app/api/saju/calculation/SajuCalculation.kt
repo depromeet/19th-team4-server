@@ -10,6 +10,7 @@ import com.moun.app.domain.saju.calculation.port.FlowScoreCalculator
 import com.moun.app.domain.saju.calculation.port.PillarCalculator
 import com.moun.app.domain.saju.calculation.rule.SajuTables
 import org.springframework.stereotype.Component
+import java.time.Duration
 import java.time.LocalDate
 import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
@@ -53,11 +54,11 @@ class SajuCalculation(
         )
     }
 
-    /** 일진은 달력으로 구하고, 시간대별 점수만 구현에게 받아 합친다 */
-    fun daily(pillars: FourPillars, date: LocalDate): DailyChart {
+    /** 일진은 달력으로 구하고, 시간대별 점수와 풀이를 구현에게 받아 합친다 */
+    fun daily(pillars: FourPillars, date: LocalDate, timeout: Duration): DailyChart {
         val dayPillar = SajuTables.dayPillar(date)
-        val timeScores = dailyFlowCalculator.calculate(pillars, date, dayPillar)
-        return DailyChart(DailyFlow(date, dayPillar, timeScores), dailyFlowCalculator.engineId)
+        val reading = dailyFlowCalculator.calculate(pillars, date, dayPillar, timeout)
+        return DailyChart(DailyFlow(date, dayPillar, reading.timeScores), reading.text, dailyFlowCalculator.engineId)
     }
 
     private fun <T> Future<T>.await(): T =

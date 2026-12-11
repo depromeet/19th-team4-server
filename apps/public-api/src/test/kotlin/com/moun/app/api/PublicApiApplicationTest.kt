@@ -61,7 +61,7 @@ class PublicApiApplicationTest {
     fun `사주 계산은 기둥을 코드로, 흐름 점수를 LLM으로 구한다`() {
         assertEquals("rule:v1", context.getBean(PillarCalculator::class.java).engineId)
         assertEquals("llm:v1", context.getBean(FlowScoreCalculator::class.java).engineId)
-        assertEquals("llm:v1", context.getBean(DailyFlowCalculator::class.java).engineId)
+        assertEquals("llm:v2", context.getBean(DailyFlowCalculator::class.java).engineId)
         assertTrue(context.getBeanNamesForType(SajuCalculation::class.java).isNotEmpty())
     }
 }

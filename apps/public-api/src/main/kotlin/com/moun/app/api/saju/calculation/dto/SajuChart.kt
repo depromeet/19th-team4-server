@@ -4,6 +4,7 @@ import com.moun.app.domain.saju.calculation.ganji.FiveElement
 import com.moun.app.domain.saju.calculation.ganji.FourPillars
 import com.moun.app.domain.saju.calculation.ganji.HeavenlyStem
 import com.moun.app.domain.saju.calculation.port.DailyFlow
+import com.moun.app.domain.saju.calculation.port.DailyFortuneText
 import com.moun.app.domain.saju.calculation.port.YearFlow
 
 /**
@@ -32,5 +33,6 @@ data class SajuChart(
  */
 data class DailyChart(
     val flow: DailyFlow,
+    val text: DailyFortuneText,
     val engine: String,
 )

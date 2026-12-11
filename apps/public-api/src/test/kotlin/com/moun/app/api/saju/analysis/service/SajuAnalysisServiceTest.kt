@@ -340,7 +340,7 @@ class SajuAnalysisServiceTest {
 
     private object UnusedDailyFlowCalculator : DailyFlowCalculator {
         override val engineId = "unused"
-        override fun calculate(pillars: FourPillars, date: LocalDate, dayPillar: Pillar) = error("쓰지 않는다")
+        override fun calculate(pillars: FourPillars, date: LocalDate, dayPillar: Pillar, timeout: Duration) = error("쓰지 않는다")
     }
 
     companion object {

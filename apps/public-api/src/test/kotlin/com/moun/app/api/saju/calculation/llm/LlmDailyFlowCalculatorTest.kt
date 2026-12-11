@@ -1,43 +1,71 @@
 package com.moun.app.api.saju.calculation.llm
 
 import com.moun.app.api.saju.calculation.error.SajuCalculationException
-import com.moun.app.api.saju.calculation.config.SajuCalculationProperties
-import com.moun.app.api.saju.calculation.llm.prompt.DailyFlowPrompt
-import com.moun.app.api.saju.calculation.llm.prompt.TimeScoresAnswer
+import com.moun.app.api.saju.calculation.llm.prompt.DailyFlowAnswer
 import com.moun.app.domain.saju.calculation.ganji.FourPillars
 import com.moun.app.domain.saju.calculation.ganji.Pillar
 import com.moun.app.domain.saju.calculation.rule.SajuTables
+import com.moun.app.infra.ai.LlmTimeoutException
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.time.Duration
 import java.time.LocalDate
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class LlmDailyFlowCalculatorTest {
-
-    private val pillars = FourPillars(Pillar.parse("임신"), Pillar.parse("정미"), Pillar.parse("정유"), Pillar.parse("경자"))
+    private val pillars = FourPillars(Pillar.parse("임신"), Pillar.parse("정미"), Pillar.parse("정유"), null)
     private val date = LocalDate.of(2027, 3, 1)
     private val dayPillar = SajuTables.dayPillar(date)
-
-    private fun calculator(llm: FakeLlmClient) = LlmDailyFlowCalculator(llm, SajuCalculationProperties())
+    private val timeout = Duration.ofSeconds(15)
 
     @Test
-    fun `받은 일진을 프롬프트에 넣고 시간대별 점수는 LLM 답을 쓴다`() {
-        val llm = FakeLlmClient(TimeScoresAnswer(70, 55, 80, 40))
+    fun `일진과 사주를 넣고 한 번의 호출로 점수와 풀이를 받는다`() {
+        val llm = FakeLlmClient(dailyFlowAnswer())
+        val reading = LlmDailyFlowCalculator(llm).calculate(pillars, date, dayPillar, timeout)
 
-        val scores = calculator(llm).calculate(pillars, date, dayPillar)
-
-        assertEquals(mapOf("아침" to 70, "낮" to 55, "저녁" to 80, "밤" to 40), scores)
-        assertEquals(DailyFlowPrompt.TIME_SLOTS, scores.keys.toList())
-        assertContains(llm.requests.single().user, "일진 $dayPillar")
+        assertEquals(mapOf("아침" to 70, "낮" to 55, "저녁" to 80, "밤" to 40), reading.timeScores)
+        assertEquals("차분한 하루", reading.text.headline)
+        val request = llm.requests.single()
+        assertContains(request.user, "일진 $dayPillar")
+        assertContains(request.user, "일주 정유")
+        assertTrue(request.timeout > Duration.ZERO && request.timeout <= timeout)
     }
 
     @Test
-    fun `점수가 범위를 넘으면 한 번 다시 부르고, 또 넘으면 실패한다`() {
-        assertEquals(70, calculator(FakeLlmClient(TimeScoresAnswer(170, 55, 80, 40), TimeScoresAnswer(70, 55, 80, 40))).calculate(pillars, date, dayPillar)["아침"])
-
-        assertThrows<SajuCalculationException> {
-            calculator(FakeLlmClient(TimeScoresAnswer(-1, 55, 80, 40), TimeScoresAnswer(70, 55, 80, 101))).calculate(pillars, date, dayPillar)
+    fun `누락된 점수나 범위를 넘는 점수와 빈 운세는 실패한다`() {
+        val valid = dailyFlowAnswer()
+        for (answer in listOf(valid.copy(morning = null), valid.copy(night = 101), valid.copy(headline = " "))) {
+            val llm = FakeLlmClient(answer)
+            assertThrows<SajuCalculationException> {
+                LlmDailyFlowCalculator(llm).calculate(pillars, date, dayPillar, timeout)
+            }
+            assertEquals(1, llm.requests.size)
         }
     }
+
+    @Test
+    fun `생성 제한 시간이 없으면 LLM을 호출하지 않는다`() {
+        val llm = FakeLlmClient()
+        assertThrows<LlmTimeoutException> {
+            LlmDailyFlowCalculator(llm).calculate(pillars, date, dayPillar, Duration.ZERO)
+        }
+        assertTrue(llm.requests.isEmpty())
+    }
 }
+
+internal fun dailyFlowAnswer(headline: String = "차분한 하루") = DailyFlowAnswer(
+    morning = 70,
+    daytime = 55,
+    evening = 80,
+    night = 40,
+    headline = headline,
+    adviceTitle = "정리하기",
+    adviceBody = "천천히 정리해 보세요.",
+    goodPoint = "정리",
+    cautionPoint = "서두르기",
+    luckyItem = "책",
+    luckyColor = "초록",
+    luckyDirection = "동쪽",
+)
