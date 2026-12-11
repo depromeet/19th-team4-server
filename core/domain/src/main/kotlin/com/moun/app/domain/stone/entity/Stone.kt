@@ -19,26 +19,33 @@ class Stone private constructor(
     val element: String,
     val stoneDate: LocalDate,
     val grantedAt: LocalDateTime,
+    val dailyMissionId: Long?,
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    val type: StoneType,
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    val status: StoneStatus,
+    val stackOrder: Int?,
+    val stackedAt: LocalDateTime?,
 ) : BaseTimeEntity() {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0
 
-    val dailyMissionId: Long? = null
-
-    @Enumerated(EnumType.STRING)
-    @Column(length = 20)
-    val type: StoneType = StoneType.FOUNDATION
-
-    @Enumerated(EnumType.STRING)
-    @Column(length = 20)
-    val status: StoneStatus = StoneStatus.STACKED
-
-    val stackOrder: Int = 0
-    val stackedAt: LocalDateTime = grantedAt
-
     companion object {
         fun foundation(wishId: Long, memberId: Long, element: String, date: LocalDate, placedAt: LocalDateTime): Stone =
-            Stone(wishId, memberId, element, date, placedAt)
+            Stone(wishId, memberId, element, date, placedAt, null, StoneType.FOUNDATION, StoneStatus.STACKED, 0, placedAt)
+
+        fun mission(
+            dailyMissionId: Long,
+            wishId: Long,
+            memberId: Long,
+            element: String,
+            date: LocalDate,
+            grantedAt: LocalDateTime,
+        ): Stone = Stone(
+            wishId, memberId, element, date, grantedAt, dailyMissionId, StoneType.MISSION, StoneStatus.RECEIVED, null, null,
+        )
     }
 }

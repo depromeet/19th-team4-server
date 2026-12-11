@@ -6,4 +6,5 @@ import org.springframework.data.jpa.repository.JpaRepository
 
 interface StoneRepository : JpaRepository<Stone, Long> {
     fun findByWishIdAndMemberIdAndType(wishId: Long, memberId: Long, type: StoneType): Stone?
+    fun findByDailyMissionIdAndMemberId(dailyMissionId: Long, memberId: Long): Stone?
 }

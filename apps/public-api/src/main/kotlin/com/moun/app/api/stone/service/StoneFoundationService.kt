@@ -15,15 +15,6 @@ class StoneFoundationService(private val stoneRepository: StoneRepository) {
         val stone = stoneRepository.findByWishIdAndMemberIdAndType(wishId, memberId, StoneType.FOUNDATION)
             ?: throw DomainException(StoneErrorCode.STONE_NOT_FOUND)
 
-        return StoneResponse(
-            id = stone.id,
-            wishId = stone.wishId,
-            type = stone.type,
-            status = stone.status,
-            stackOrder = stone.stackOrder,
-            element = stone.element,
-            stoneDate = stone.stoneDate,
-            dailyMissionId = stone.dailyMissionId,
-        )
+        return StoneResponse.from(stone)
     }
 }
