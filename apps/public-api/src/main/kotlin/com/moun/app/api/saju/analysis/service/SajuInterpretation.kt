@@ -83,7 +83,7 @@ class SajuInterpretation(
             }
             futures += completions.submit {
                 wishes = section("wish-suggestions", input, deadline,
-                    "이룰 수 있는 한국어 소원 문장을 main, more에 각각 3개씩 쓴다. 각 문장은 20자 이하이며 여섯 문장은 서로 달라야 한다.",
+                    "이룰 수 있는 서로 다른 한국어 소원 문장을 main에 3개 쓴다. 공백을 포함해 각 문장은 18자 이하로 쓰고 main만 반환한다.",
                     ::validWishes)
             }
             repeat(PARTS) {
@@ -96,7 +96,7 @@ class SajuInterpretation(
                 calculation,
                 GemResult("${basic.gemModifier.trim()} ${element}의 돌", basic.gemSummary.trim()),
                 InterpretationCards(past, basic.basic, target, focus, basic.lackingElement),
-                WishSuggestions(wishes.main.map(String::trim), wishes.more.map(String::trim)),
+                WishSuggestions(wishes.main.map(String::trim)),
             )
         } finally {
             futures.forEach { it.cancel(true) }
@@ -129,10 +129,9 @@ class SajuInterpretation(
                 answer.lackingElement.effect, answer.lackingElement.action)
 
     private fun validWishes(answer: WishSuggestions): Boolean {
-        val all = answer.main + answer.more
-        return answer.main.size == 3 && answer.more.size == 3 && all.all { text(it, 20) } &&
-            all.map { Normalizer.normalize(it.trim(), Normalizer.Form.NFKC).replace(Regex("\\s+"), " ").lowercase() }
-                .distinct().size == 6
+        return answer.main.size == 3 && answer.main.all { text(it, 18) } &&
+            answer.main.map { Normalizer.normalize(it.trim(), Normalizer.Form.NFKC).replace(Regex("\\s+"), " ").lowercase() }
+                .distinct().size == 3
     }
 
     private fun short(value: String) = text(value, 60)

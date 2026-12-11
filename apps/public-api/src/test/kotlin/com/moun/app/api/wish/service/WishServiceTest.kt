@@ -79,7 +79,7 @@ class WishServiceTest {
         every { profiles.requireByMemberId(member.id) } throws DomainException(SajuErrorCode.SAJU_PROFILE_NOT_FOUND)
         assertEquals(wish, service.start(member.id, "건강하기"))
         assertEquals(CommonErrorCode.INVALID_INPUT, assertThrows<DomainException> {
-            service.start(member.id, "가".repeat(21))
+            service.start(member.id, "가".repeat(19))
         }.errorCode)
         assertEquals(wish, service.findActive(member.id))
         assertNull(service.findActive(other.id))
@@ -101,6 +101,16 @@ class WishServiceTest {
         assertNull(limited.findActive(memberId))
         assertEquals(emptyList(), listener.events)
         assertEquals("가🌱", limited.start(memberId, " 가🌱 ").content)
+    }
+
+    @Test
+    fun `기존 길이로 저장한 소원은 제한이 줄어도 같은 요청으로 조회한다`() {
+        val memberId = members.save(Member()).id
+        val content = "가".repeat(19)
+        val existing = service(properties = WishProperties(contentMaxLength = 20)).start(memberId, content)
+
+        assertEquals(existing, service().start(memberId, content))
+        assertEquals(1, listener.events.size)
     }
 
     @ParameterizedTest

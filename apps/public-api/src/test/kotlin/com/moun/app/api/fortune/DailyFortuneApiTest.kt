@@ -4,6 +4,7 @@ import com.moun.app.api.auth.service.AccessTokenIssuer
 import com.moun.app.api.fortune.service.DailyFortuneService
 import com.moun.app.api.saju.calculation.llm.dailyFlowAnswer
 import com.moun.app.api.saju.profile.service.SajuProfileReader
+import com.moun.app.domain.fortune.entity.DailyFortune
 import com.moun.app.domain.fortune.repository.DailyFortuneRepository
 import com.moun.app.domain.member.entity.Member
 import com.moun.app.domain.member.repository.MemberRepository
@@ -93,7 +94,10 @@ class DailyFortuneApiTest {
         assertEquals(firstDate.toString(), firstData["fortuneDate"].asString())
         assertEquals(SajuTables.dayPillar(firstDate).toString(), firstData["dayPillar"].asString())
         assertEquals("운세 1", firstData["headline"].asString())
-        assertEquals(70, firstData["timeScores"]["아침"].asInt())
+        assertEquals(
+            mapOf("새벽" to 45, "아침" to 70, "오전" to 65, "낮" to 55, "저녁" to 80, "밤" to 40),
+            firstData["timeScores"].propertyNames().associateWith { firstData["timeScores"][it].asInt() },
+        )
         assertEquals("정리하기", firstData["adviceTitle"].asString())
         assertEquals("천천히 정리해 보세요.", firstData["adviceBody"].asString())
         assertEquals("정리", firstData["goodPoint"].asString())
@@ -102,7 +106,7 @@ class DailyFortuneApiTest {
         assertEquals("초록", firstData["luckyColor"].asString())
         assertEquals("동쪽", firstData["luckyDirection"].asString())
         val stored = checkNotNull(fortunes.findByMemberIdAndFortuneDate(member.id, firstDate))
-        assertEquals("llm:v2", stored.calculationEngine)
+        assertEquals("llm:v3", stored.calculationEngine)
         assertEquals(70, stored.timeScores["아침"])
         assertEquals("정리하기", stored.text.adviceTitle)
 
@@ -112,6 +116,22 @@ class DailyFortuneApiTest {
         assertEquals("2027-03-02", jsonMapper.readTree(next.body())["data"]["fortuneDate"].asString())
         assertEquals(2, llm.calls.get())
         assertEquals(2L, fortunes.count())
+    }
+
+    @Test
+    fun `기존 4구간 운세는 다시 생성하지 않고 저장된 그대로 응답한다`() {
+        val member = memberWithProfile()
+        val date = LocalDate.of(2027, 3, 1)
+        val scores = mapOf("아침" to 70, "낮" to 55, "저녁" to 80, "밤" to 40)
+        val text = checkNotNull(dailyFlowAnswer().toReading()).text
+        fortunes.saveAndFlush(DailyFortune(member.id, date, SajuTables.dayPillar(date).toString(), scores, text, "llm:v2"))
+
+        val response = get(member.id)
+
+        assertEquals(200, response.statusCode(), response.body())
+        val returned = jsonMapper.readTree(response.body())["data"]["timeScores"]
+        assertEquals(scores, returned.propertyNames().associateWith { returned[it].asInt() })
+        assertEquals(0, llm.calls.get())
     }
 
     @Test

@@ -28,4 +28,4 @@ data class TargetYearCard(
 )
 data class ConcernCard(val overview: String, val quarterlyGuidance: List<String>, val pursue: String, val avoid: String)
 data class LackingElementCard(val effect: String, val action: String)
-data class WishSuggestions(val main: List<String>, val more: List<String>)
+data class WishSuggestions(val main: List<String>, val more: List<String> = emptyList())

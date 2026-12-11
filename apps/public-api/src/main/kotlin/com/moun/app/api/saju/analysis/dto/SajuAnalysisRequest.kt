@@ -31,8 +31,8 @@ class SajuAnalysisRequest(
     val leapMonth: Boolean = false,
     @field:Schema(description = "HH:mm. 모르면 null", type = "string", example = "21:05", nullable = true)
     val birthTime: LocalTime? = null,
-    @field:Schema(description = "고민 분야. 건너뛰면 null", nullable = true)
-    val concernCategory: ConcernCategory? = null,
+    @field:Schema(description = "고민 분야. 여섯 분야 중 하나를 선택", requiredMode = Schema.RequiredMode.REQUIRED)
+    val concernCategory: ConcernCategory,
 ) {
     fun toInput(): SajuInput =
         try {

@@ -22,7 +22,7 @@ import java.time.LocalDate
 class LlmDailyFlowCalculator(
     private val llmClient: LlmClient,
 ) : DailyFlowCalculator {
-    override val engineId = "llm:v2"
+    override val engineId = "llm:v3"
 
     override fun calculate(pillars: FourPillars, date: LocalDate, dayPillar: Pillar, timeout: Duration): DailyFlowReading {
         val started = System.nanoTime()

@@ -33,7 +33,9 @@ class WishService(
     fun start(memberId: Long, content: String): WishView {
         val normalized = content.trim()
         if (normalized.codePointCount(0, normalized.length) !in 1..properties.contentMaxLength) {
-            throw DomainException(CommonErrorCode.INVALID_INPUT)
+            // 길이 제한 변경 전에 등록한 활성 소원도 같은 요청으로 재조회할 수 있다.
+            return findActive(memberId)?.takeIf { it.content == normalized }
+                ?: throw DomainException(CommonErrorCode.INVALID_INPUT)
         }
 
         return try {
