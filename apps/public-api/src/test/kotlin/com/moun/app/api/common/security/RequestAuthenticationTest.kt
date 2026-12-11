@@ -73,6 +73,27 @@ class RequestAuthenticationTest {
     }
 
     @Test
+    fun `홈과 마이페이지는 Bearer 인증을 요구한다`() {
+        for (path in listOf("/home", "/me")) {
+            api.get(path).assertError(401, "MISSING_ACCESS_TOKEN")
+        }
+    }
+
+    @Test
+    fun `소원과 사주가 없는 회원에게 홈 오류와 빈 마이페이지를 반환한다`() {
+        val authorization = "Bearer ${accessTokenIssuer.issue(Long.MAX_VALUE)}"
+        api.get("/home", authorization).assertError(404, "WISH_NOT_FOUND")
+
+        val page = api.get("/me", authorization)
+        assertEquals(200, page.status, page.raw)
+        val data = page.body["data"]
+        assertTrue(data["saju"].isNull)
+        assertEquals(0, data["stackedStoneCount"].asLong())
+        assertEquals(0, data["fulfilledWishCount"].asLong())
+        assertEquals(0, data["longestStreakDays"].asInt())
+    }
+
+    @Test
     fun `인증 API는 Authorization 헤더를 읽지 않는다`() {
         api.post("/auth/refresh", """{"refreshToken":"unknown-refresh-token"}""", "Bearer not-a-jwt")
             .assertError(401, "AUTH_REFRESH_TOKEN_INVALID")
