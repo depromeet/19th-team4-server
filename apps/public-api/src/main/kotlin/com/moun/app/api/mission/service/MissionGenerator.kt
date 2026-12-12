@@ -45,24 +45,32 @@ class MissionGenerator(
                     timeout = remaining,
                 ),
             )
-            val title = answer.title?.trim().orEmpty()
-            val description = answer.description?.trim().orEmpty()
-            val duration = answer.durationMinutes
-            val recommendedTime = answer.recommendedTime?.trim().orEmpty()
-            val key = missionTitleKey(title)
-            if (title.length !in 1..255 || key.isEmpty() || description.length !in 1..500 ||
-                duration == null || duration !in 1..1440 || recommendedTime.length !in 1..32 ||
-                listOf(title, description, recommendedTime).any { value -> value.any { it.isISOControl() } }
-            ) {
-                throw LlmResponseException(PURPOSE, "개운법 필드 형식")
+            val description = answer.description.normalizedText(500)
+            val title = answer.title.normalizedText(255).takeIf { missionTitleKey(it).isNotEmpty() }
+                ?: description.normalizedText(60).takeIf { missionTitleKey(it).isNotEmpty() }
+                ?: "잠시 자리에서 일어나 가볍게 몸 풀기"
+            if (missionTitleKey(title) !in excludedKeys) {
+                return Mission(
+                    element = element,
+                    title = title,
+                    description = description.ifEmpty { title },
+                    durationMinutes = answer.durationMinutes?.takeIf { it in 1..1440 },
+                    recommendedTime = answer.recommendedTime.normalizedText(32).ifEmpty { null },
+                )
             }
-            if (key !in excludedKeys) return Mission(element, title, description, duration, recommendedTime)
         }
         throw LlmResponseException(PURPOSE, "최근 개운법과 중복된 제목")
     }
 
+    private fun String?.normalizedText(maxLength: Int): String {
+        val text = this.orEmpty().replace(TEXT_SEPARATORS, " ").trim()
+        val length = minOf(maxLength, text.codePointCount(0, text.length))
+        return text.substring(0, text.offsetByCodePoints(0, length)).trimEnd()
+    }
+
     companion object {
         const val PURPOSE = "mission.generation"
+        private val TEXT_SEPARATORS = Regex("""[\p{Cc}\p{Z}]+""")
     }
 }
 
