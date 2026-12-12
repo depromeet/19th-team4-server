@@ -36,7 +36,6 @@ import com.moun.app.domain.wish.entity.Wish
 import com.moun.app.domain.wish.repository.WishRepository
 import com.moun.app.infra.ai.LlmClient
 import com.moun.app.infra.ai.LlmRequest
-import com.moun.app.infra.ai.LlmResponseException
 import com.moun.app.support.testsupport.db.DatabaseCleaner
 import com.moun.app.support.testsupport.db.MySqlTestContainer
 import org.junit.jupiter.api.AfterEach
@@ -75,7 +74,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.sql.DataSource
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
@@ -336,16 +334,32 @@ class DailyMissionApiTest {
     }
 
     @Test
-    fun `malformed output leaves no rows and assignment can be retried`() {
-        llm.draft = { MissionDraft(" ", "실천 안내", 5, "오전") }
-        assertFailsWith<LlmResponseException> { missions.getOrAssignSummary(member.id, date) }
-        assertEquals("INTERNAL_ERROR", call("/today").code)
-        assertEquals(0L, assignments.count())
-        assertEquals(0L, catalog.count())
-        assertEquals(0, llm.calls.get())
+    fun `normalizes generated fields and stores a usable mission`() {
+        llm.draft = { MissionDraft("  새\n행동\t하나  ", "첫 줄\n둘째 줄", -1, "밤".repeat(40)) }
 
-        llm.draft = { MissionDraft("새 행동", "실천 안내", 5, "오전") }
-        assertEquals("새 행동", missions.getOrAssignSummary(member.id, date).name)
+        val summary = missions.getOrAssignSummary(member.id, date)
+        val saved = catalog.findById(assignments.findById(summary.id).orElseThrow().missionId).orElseThrow()
+
+        assertEquals("새 행동 하나", summary.name)
+        assertEquals("첫 줄 둘째 줄", saved.description)
+        assertNull(saved.durationMinutes)
+        assertEquals("밤".repeat(32), saved.recommendedTime)
+        assertEquals(1L, assignments.count())
+        assertEquals(1L, catalog.count())
+    }
+
+    @Test
+    fun `missing generated fields use a fallback and do not block first assignment`() {
+        llm.draft = { MissionDraft(null, " ", null, null) }
+
+        val summary = missions.getOrAssignSummary(member.id, date)
+        val saved = catalog.findById(assignments.findById(summary.id).orElseThrow().missionId).orElseThrow()
+
+        assertEquals("잠시 자리에서 일어나 가볍게 몸 풀기", summary.name)
+        assertEquals(saved.title, saved.description)
+        assertNull(saved.durationMinutes)
+        assertNull(saved.recommendedTime)
+        assertEquals(summary, missions.getOrAssignSummary(member.id, date))
         assertEquals(1L, catalog.count())
     }
 
