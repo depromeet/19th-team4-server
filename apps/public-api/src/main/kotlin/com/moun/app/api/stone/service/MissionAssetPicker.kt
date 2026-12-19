@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component
 import kotlin.random.Random
 
 /** 새 미션돌의 이미지 에셋 번호를 정한다 */
-fun interface StoneAssetPicker {
+fun interface MissionAssetPicker {
     /** @param recent 같은 소원에서 최근에 받은 미션돌의 번호 */
     fun pick(recent: Collection<Int>): Int
 }
@@ -16,16 +16,16 @@ fun interface StoneAssetPicker {
  * 오래된 돌과는 겹쳐도 된다. 뺄 번호가 범위를 모두 덮으면 전체에서 고른다. 회원과 사주는 쓰지 않는다.
  */
 @Component
-class DefaultStoneAssetPicker internal constructor(
+class DefaultMissionAssetPicker internal constructor(
     private val properties: StoneAssetProperties,
     private val random: Random,
-) : StoneAssetPicker {
+) : MissionAssetPicker {
     // 보안에 쓰는 값이 아니라 SecureRandom이 필요 없다
     @Autowired
     constructor(properties: StoneAssetProperties) : this(properties, Random.Default)
 
     override fun pick(recent: Collection<Int>): Int {
-        val range = 1..properties.count
+        val range = 1..properties.mission.count
         val excluded = recent.toSet()
         return range.filterNot { it in excluded }.ifEmpty { range.toList() }.random(random)
     }

@@ -7,9 +7,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class DefaultStoneAssetPickerTest {
+class DefaultMissionAssetPickerTest {
     private fun picker(count: Int = 107, seed: Int = 7) =
-        DefaultStoneAssetPicker(StoneAssetProperties(count = count), Random(seed))
+        DefaultMissionAssetPicker(StoneAssetProperties(mission = StoneAssetProperties.Mission(count = count)), Random(seed))
 
     @Test
     fun `범위 안에서 고르고 최근 번호를 피한다`() {

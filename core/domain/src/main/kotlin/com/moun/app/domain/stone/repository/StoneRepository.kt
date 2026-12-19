@@ -35,7 +35,9 @@ interface StoneRepository : JpaRepository<Stone, Long> {
     @Query(
         """
         select stone.assetNo from Stone stone
-        where stone.wishId = :wishId and stone.assetNo is not null
+        where stone.wishId = :wishId
+          and stone.type = com.moun.app.domain.stone.entity.StoneType.MISSION
+          and stone.assetNo is not null
         order by stone.id desc
         """,
     )

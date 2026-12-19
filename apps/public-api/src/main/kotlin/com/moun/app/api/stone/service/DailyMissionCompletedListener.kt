@@ -16,7 +16,7 @@ import java.time.LocalDateTime
 @Component
 class DailyMissionCompletedListener(
     private val stoneRepository: StoneRepository,
-    private val assetPicker: StoneAssetPicker,
+    private val assetPicker: MissionAssetPicker,
     private val assetProperties: StoneAssetProperties,
     private val clock: Clock,
 ) {
@@ -27,10 +27,10 @@ class DailyMissionCompletedListener(
             return
         }
 
-        val recent = if (assetProperties.recent == 0) {
+        val recent = if (assetProperties.mission.recent == 0) {
             emptyList()
         } else {
-            stoneRepository.findRecentAssetNosByWishId(event.wishId, Limit.of(assetProperties.recent))
+            stoneRepository.findRecentAssetNosByWishId(event.wishId, Limit.of(assetProperties.mission.recent))
         }
         stoneRepository.save(
             Stone.mission(

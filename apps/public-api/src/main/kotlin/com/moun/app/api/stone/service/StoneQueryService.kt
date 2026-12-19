@@ -31,7 +31,12 @@ class StoneQueryService(
                 if (wish?.memberId != memberId) {
                     throw DomainException(StoneErrorCode.STONE_NOT_FOUND)
                 }
-                StoneDetailResponse.Foundation(date = stone.stoneDate, content = wish.content)
+                StoneDetailResponse.Foundation(
+                    date = stone.stoneDate,
+                    content = wish.content,
+                    assetNo = stone.assetNo,
+                    assetUrl = assetUrls.of(stone),
+                )
             }
             StoneType.MISSION -> {
                 val mission = dailyMissions.getRecord(checkNotNull(stone.dailyMissionId), memberId)
@@ -40,7 +45,7 @@ class StoneQueryService(
                     name = mission.name,
                     record = mission.record,
                     assetNo = stone.assetNo,
-                    assetUrl = assetUrls.of(stone.assetNo),
+                    assetUrl = assetUrls.of(stone),
                 )
             }
         }

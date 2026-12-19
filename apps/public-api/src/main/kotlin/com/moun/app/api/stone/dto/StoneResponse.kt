@@ -30,7 +30,7 @@ data class StoneResponse(
             stackOrder = stone.stackOrder,
             element = stone.element,
             assetNo = stone.assetNo,
-            assetUrl = assetUrls.of(stone.assetNo),
+            assetUrl = assetUrls.of(stone),
             stoneDate = stone.stoneDate,
             dailyMissionId = stone.dailyMissionId,
         )
@@ -38,6 +38,6 @@ data class StoneResponse(
 }
 
 internal const val ASSET_NO_DESCRIPTION =
-    "미션돌 이미지 에셋 번호(1부터). 주춧돌은 프론트가 사주로 이미지를 정하므로 null이다"
+    "이미지 에셋 번호(1부터). 미션돌은 1~107, 주춧돌은 1~100이고 번호는 서로 따로다. 일간을 몰라 고르지 못한 주춧돌은 null이다"
 internal const val ASSET_URL_DESCRIPTION =
-    "미션돌 이미지 URL. 주춧돌이거나 이미지 주소 설정이 없는 로컬과 테스트에서는 null이다"
+    "돌 이미지(WebP) URL. 번호가 없거나 이미지 주소 설정이 없는 로컬과 테스트에서는 null이다"

@@ -53,14 +53,18 @@ fortune:
   generation-timeout: 15s
 
 stone:
-  # 미션돌 이미지. 주춧돌 이미지는 프론트가 사주로 정해 들고 있다
+  # 돌 이미지(WebP). 버전은 URL의 v{버전}이다. 이미지를 바꿀 때는 새 버전 경로에 올리고 확인한 뒤 버전을 올린다
   asset:
-    # 이미지 묶음 버전(URL의 v{버전}). 이미지를 바꿀 때는 새 버전 경로에 올리고 확인한 뒤 이 값을 올린다
-    version: 1
-    # 이미지 수. 늘릴 때도 이미지를 먼저 올린다
-    count: 107
-    # 새 미션돌은 같은 소원에서 최근에 받은 미션돌 이만큼과 번호가 겹치지 않는다
-    recent: 10
+    mission:
+      version: 1
+      # 이미지 수. 늘릴 때도 이미지를 먼저 올린다
+      count: 107
+      # 새 미션돌은 같은 소원에서 최근에 받은 미션돌 이만큼과 번호가 겹치지 않는다
+      recent: 10
+    foundation:
+      version: 1
+      # 일간 하나의 이미지 수. 번호는 갑 1~10, 을 11~20, …, 계 91~100이다
+      per-stem: 10
     # 이미지를 내려주는 CloudFront 주소(https://). 비어 있으면 응답의 assetUrl이 null이다
     base-url: ${STONE_ASSET_BASE_URL:}
 

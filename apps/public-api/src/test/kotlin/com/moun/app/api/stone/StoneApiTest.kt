@@ -124,7 +124,11 @@ class StoneApiTest {
         assertEquals(1L, queries.countStacked(2L))
 
         val foundationDetail = call("GET", "/stones/$foundation", 200)["data"]
-        assertEquals(json.readTree("""{"date":"$day","content":"행복하기"}"""), foundationDetail)
+        val foundationAssetNo = tower.single { it.id == foundation }.assetNo
+        assertEquals(
+            json.readTree("""{"date":"$day","content":"행복하기","assetNo":$foundationAssetNo,"assetUrl":null}"""),
+            foundationDetail,
+        )
         val recorded = call("GET", "/stones/$first", 200)["data"]
         val firstAssetNo = tower.single { it.id == first }.assetNo
         assertEquals(
@@ -138,7 +142,7 @@ class StoneApiTest {
     }
 
     @Test
-    fun `최근 미션돌끼리는 이미지 번호가 겹치지 않고 주춧돌은 번호가 없다`() {
+    fun `최근 미션돌끼리는 이미지 번호가 겹치지 않고 주춧돌은 일간의 번호를 받는다`() {
         val granted = (1L..5L).map { grant(it, day.plusDays(it)) }
         val stacked = call("POST", "/stones/${granted.first()}/stack", 200)["data"]
         assertTrue(stacked.has("assetNo"))
@@ -146,7 +150,7 @@ class StoneApiTest {
         assertTrue(stacked["assetUrl"].isNull)
 
         val tower = queries.listForWish(wish, owner)
-        assertNull(tower.single { it.type == StoneType.FOUNDATION }.assetNo)
+        assertTrue(tower.single { it.type == StoneType.FOUNDATION }.assetNo in 1..10)
         val missionAssets = tower.filter { it.type == StoneType.MISSION }.map { it.assetNo }
         assertEquals(5, missionAssets.toSet().size)
         assertTrue(missionAssets.all { it in 1..107 })
@@ -162,7 +166,7 @@ class StoneApiTest {
                 """.trimIndent(),
                 wishId, memberId, day,
             )
-            events.publishEvent(WishStarted(wishId, memberId, "WOOD", day))
+            events.publishEvent(WishStarted(wishId, memberId, "WOOD", day, "GAP"))
         }
     }
 

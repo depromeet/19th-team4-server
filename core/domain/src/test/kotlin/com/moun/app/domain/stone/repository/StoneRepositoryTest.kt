@@ -21,7 +21,7 @@ class StoneRepositoryTest {
 
     @Test
     fun `최근 미션돌 번호를 새것부터 개수만큼 읽고 주춧돌과 다른 소원은 뺀다`() {
-        repository.save(Stone.foundation(WISH, MEMBER, "WOOD", DAY, NOW))
+        repository.save(Stone.foundation(WISH, MEMBER, "WOOD", 3, DAY, NOW))
         listOf(5, 9, 5, 30, 7).forEachIndexed { index, assetNo -> mission(WISH, index + 1L, assetNo) }
         mission(OTHER_WISH, 100L, 77)
 
