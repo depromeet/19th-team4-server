@@ -180,17 +180,17 @@ class StoneApiTest {
     ): Long = requireNotNull(TransactionTemplate(transactionManager).execute {
         jdbc.update(
             """
-            insert into mission (id, element, title, description, is_active, created_at)
-            values (?, 'WOOD', '산책하기', '산책', true, now())
+            insert into mission (id, element, title, description, is_active, created_at, code, tone, means, writer_hint, duration_minutes, updated_at)
+            values (?, 'WOOD', '산책하기', '산책', true, now(), concat('wood-color-', ?), 'ANY', 'COLOR', '안내', 1, now())
             """.trimIndent(),
-            id,
+            id, id,
         )
         jdbc.update(
             """
             insert into daily_mission
                 (id, member_id, wish_id, mission_id, mission_date, foundation_element,
-                 draw_no, status, completed_at, created_at)
-            values (?, ?, ?, ?, ?, 'WOOD', 1, 'COMPLETED', now(), now())
+                 draw_no, status, completed_at, created_at, relaxation, saju_reason)
+            values (?, ?, ?, ?, ?, 'WOOD', 1, 'COMPLETED', now(), now(), 'NONE', '테스트 이유')
             """.trimIndent(),
             id, memberId, wishId, id, date,
         )

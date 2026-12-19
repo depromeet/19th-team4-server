@@ -49,6 +49,9 @@ saju:
     # llm일 때 엔진도 불러 비교한다(비교 실행은 아직 없다)
     shadow: false
 
+mission:
+  key-source: ${MISSION_KEY_SOURCE:stub}
+
 fortune:
   generation-timeout: 15s
 

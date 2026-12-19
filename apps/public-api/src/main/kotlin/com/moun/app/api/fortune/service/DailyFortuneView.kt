@@ -55,4 +55,5 @@ data class EngineTodayView(
     val notices: List<NoticeResponse>,
     val onHold: List<OnHoldResponse>,
     val materials: List<EngineToday.Material>,
+    val dayTendency: String? = null,
 )

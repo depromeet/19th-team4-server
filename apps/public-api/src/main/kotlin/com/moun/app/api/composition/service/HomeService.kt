@@ -29,7 +29,7 @@ class HomeService(
             wish = HomeWishResponse(wish.id, wish.content, wish.startedOn, wishDayCount(wish.startedOn, today)),
             stackedStones = stones.filter { it.status == StoneStatus.STACKED }.sortedBy { it.stackOrder },
             receivedStones = stones.filter { it.status == StoneStatus.RECEIVED },
-            dailyMission = HomeMissionResponse(mission.id, mission.name, mission.missionDate, mission.status),
+            dailyMission = HomeMissionResponse(mission.id, mission.name, mission.missionDate, mission.status, mission.element),
         )
     }
 }

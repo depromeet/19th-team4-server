@@ -23,6 +23,10 @@ class DailyMission(
     val missionDate: LocalDate,
     @Enumerated(EnumType.STRING)
     val foundationElement: FiveElement,
+    val sajuReason: String,
+    val relaxation: String,
+    val dayTone: String?,
+    val recommendedTime: String?,
     val drawNo: Int = 1,
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -30,10 +34,6 @@ class DailyMission(
 ) {
     @Enumerated(EnumType.STRING)
     var status: DailyMissionStatus = DailyMissionStatus.ASSIGNED
-        protected set
-
-    @Column(columnDefinition = "text")
-    var sajuReason: String? = null
         protected set
 
     @Column(columnDefinition = "text")
@@ -48,23 +48,23 @@ class DailyMission(
     lateinit var createdAt: LocalDateTime
         protected set
 
+    fun saveWishReason(text: String) {
+        check(wishReason == null)
+        require(text.isNotBlank())
+        wishReason = text
+    }
+
     fun requireDate(date: LocalDate) {
         if (missionDate != date) throw DomainException(MissionErrorCode.MISSION_NOT_TODAY)
     }
 
     fun replace() {
-        if (status != DailyMissionStatus.ASSIGNED || drawNo != 1) {
+        if (status != DailyMissionStatus.ASSIGNED) {
             throw DomainException(MissionErrorCode.MISSION_REDRAW_NOT_ALLOWED)
         }
         status = DailyMissionStatus.REPLACED
     }
 
-    fun saveReasons(saju: String, wish: String) {
-        check(sajuReason == null && wishReason == null)
-        require(saju.isNotBlank() && wish.isNotBlank())
-        sajuReason = saju
-        wishReason = wish
-    }
 
     fun requireAssignableForCompletion() {
         if (status != DailyMissionStatus.ASSIGNED) {
