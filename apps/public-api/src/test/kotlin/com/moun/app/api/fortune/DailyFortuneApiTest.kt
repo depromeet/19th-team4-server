@@ -242,7 +242,7 @@ class DailyFortuneApiTest {
         assertEquals(200, response.statusCode(), response.body())
         val data = jsonMapper.readTree(response.body())["data"]
         assertEquals("ENGINE_V2", data["resultFormat"].asString())
-        assertEquals("엔진 조언 1", data["adviceTitle"].asString())
+        assertEquals("차분하게 정리하는 날 1", data["adviceTitle"].asString())
         assertEquals("방해받지 않고 나만의 작업에 집중하기 좋아요", data["headline"].asString())
         // 행운 방향은 방위 이름만, 행운 색과 지니면 좋은 것은 지니면 좋은 것 문장이다
         assertEquals("북쪽", data["luckyDirection"].asString())
@@ -348,7 +348,14 @@ class DailyFortuneApiTest {
             }
             if (timeoutFirst && call == 1) throw LlmTimeoutException(request.purpose, request.timeout)
             if (request.purpose == DailyFortunePrompt.PURPOSE) {
-                return responseType.cast(DailyFortuneDraft("엔진 조언 $call", "천천히 정리해 보세요.", "정리", "서두르기"))
+                return responseType.cast(
+                    DailyFortuneDraft(
+                        "차분하게 정리하는 날 $call",
+                        "책상 위를 먼저 치우고 오늘 할 일을 세 가지만 적어 보세요. 끝낸 일은 바로 지워 두는 편이 마음이 가벼워요.",
+                        "할 일 목록 정리하기",
+                        "한꺼번에 여러 일 벌이기",
+                    ),
+                )
             }
             return responseType.cast(dailyFlowAnswer("운세 $call"))
         }

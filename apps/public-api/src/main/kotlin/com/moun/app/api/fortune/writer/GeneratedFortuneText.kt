@@ -1,19 +1,18 @@
 package com.moun.app.api.fortune.writer
 
-/** LLM이 엔진 재료로 쓴 오늘의 운세 글 */
+/** LLM이 엔진 재료로 쓴 오늘의 운세 글. 네 조각 모두 글 검사를 지났다 */
 data class GeneratedFortuneText(
     val adviceTitle: String,
     val adviceBody: String,
     val goodPoint: String,
     val cautionPoint: String,
 ) {
-    fun isValid(): Boolean =
-        adviceBody.isNotBlank() && adviceBody.length <= MAX_ADVICE_LENGTH &&
-            listOf(adviceTitle, goodPoint, cautionPoint).all { it.isNotBlank() && it.length <= MAX_SHORT_TEXT_LENGTH }
-
-    private companion object {
-        // 저장 칸(daily_fortune)의 길이와 같다
-        const val MAX_ADVICE_LENGTH = 1000
-        const val MAX_SHORT_TEXT_LENGTH = 255
+    companion object {
+        fun of(texts: Map<DailyFortunePiece, String>): GeneratedFortuneText = GeneratedFortuneText(
+            adviceTitle = texts.getValue(DailyFortunePiece.ADVICE_TITLE),
+            adviceBody = texts.getValue(DailyFortunePiece.ADVICE_BODY),
+            goodPoint = texts.getValue(DailyFortunePiece.GOOD_POINT),
+            cautionPoint = texts.getValue(DailyFortunePiece.CAUTION_POINT),
+        )
     }
 }

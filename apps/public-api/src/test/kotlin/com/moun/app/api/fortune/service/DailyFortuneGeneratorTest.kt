@@ -1,13 +1,14 @@
 package com.moun.app.api.fortune.service
 
-import com.moun.app.api.fortune.writer.DailyFortuneDraft
 import com.moun.app.api.fortune.writer.DailyFortunePrompt
-import com.moun.app.api.fortune.writer.DailyFortuneWriter
+import com.moun.app.api.fortune.writer.GOOD_DRAFT
+import com.moun.app.api.fortune.writer.dailyFortuneWriter
 import com.moun.app.api.saju.calculation.llm.FakeLlmClient
 import com.moun.app.api.saju.engine.EngineResultException
 import com.moun.app.client.sajuontology.EngineToday
 import com.moun.app.client.sajuontology.FakeEngine
 import com.moun.app.client.sajuontology.FakeSajuEngineClient
+import com.moun.app.client.sajuontology.SajuEngineClient
 import com.moun.app.client.sajuontology.error.EngineUnavailableException
 import com.moun.app.domain.saju.calculation.ganji.Pillar
 import com.moun.app.domain.saju.input.BirthDate
@@ -15,6 +16,7 @@ import com.moun.app.domain.saju.input.CalendarType
 import com.moun.app.domain.saju.input.ConcernCategory
 import com.moun.app.domain.saju.input.Gender
 import com.moun.app.domain.saju.input.SajuInput
+import com.moun.app.infra.ai.LlmClient
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import tools.jackson.databind.node.ObjectNode
@@ -32,9 +34,9 @@ class DailyFortuneGeneratorTest {
     @Test
     fun `오늘의 운세는 엔진 값과 재료로 쓴 LLM 조언을 합친다`() {
         val client = FakeSajuEngineClient(onToday = { EngineToday.parse(FakeEngine.response("saju-today.json")) })
-        val llm = FakeLlmClient(DailyFortuneDraft(" 집중의 날 ", "오늘은 한 가지 일에 오래 머물러 보세요.", "깊이 몰입할 수 있어요", "약속을 몰아 잡지 마세요"))
+        val llm = FakeLlmClient(GOOD_DRAFT.copy(adviceTitle = " 한 가지 일에 오래 머무는 날 "))
 
-        val fortune = DailyFortuneGenerator(client, DailyFortuneWriter(llm))
+        val fortune = fortuneGenerator(client, llm)
             .generate(input, ConcernCategory.CAREER, LocalDate.of(2027, 3, 5), Duration.ofSeconds(15))
 
         assertEquals(Pillar.parse("계미"), fortune.dayPillar)
@@ -43,12 +45,16 @@ class DailyFortuneGeneratorTest {
         assertEquals("검은색", fortune.luckyColor)
         assertEquals("수첩", fortune.luckyItem)
         assertEquals("북쪽", fortune.luckyDirection)
-        assertEquals("집중의 날", fortune.generatedText.adviceTitle)
+        // 앞뒤 공백만 걷어 내고 그대로 쓴다
+        assertEquals("한 가지 일에 오래 머무는 날", fortune.generatedText.adviceTitle)
+        assertEquals(GOOD_DRAFT.adviceBody, fortune.generatedText.adviceBody)
         assertEquals("engine:saju.today@1.1.0", fortune.calculationEngine)
         assertEquals("career", client.todays.single().concernField)
         val prompt = llm.requests.single()
         assertEquals(DailyFortunePrompt.PURPOSE, prompt.purpose)
         assertContains(prompt.user, "iljin.cheongan")
+        assertContains(prompt.user, "[고민 분야]\n직장·취업")
+        assertFalse(DailyFortunePrompt.RETRY_TITLE in prompt.user)
         assertFalse("김하늘" in prompt.user)
         assertFalse("1979" in prompt.user)
     }
@@ -57,7 +63,7 @@ class DailyFortuneGeneratorTest {
     fun `분야가 없는 회원의 오늘은 기본 분야로 묻는다`() {
         val client = FakeSajuEngineClient(onToday = { EngineToday.parse(FakeEngine.response("saju-today.json")) })
 
-        DailyFortuneGenerator(client, DailyFortuneWriter(FakeLlmClient(DailyFortuneDraft("제목", "본문", "좋은 점", "조심할 점"))))
+        fortuneGenerator(client, FakeLlmClient(GOOD_DRAFT))
             .generate(input, null, LocalDate.of(2027, 3, 5), Duration.ofSeconds(15))
 
         assertEquals("career", client.todays.single().concernField)
@@ -70,7 +76,7 @@ class DailyFortuneGeneratorTest {
         (today["results"]["luck"] as ObjectNode).put("direction", "up")
         val client = FakeSajuEngineClient(onToday = { EngineToday.parse(FakeEngine.mapper.writeValueAsString(today)) })
 
-        val fortune = DailyFortuneGenerator(client, DailyFortuneWriter(FakeLlmClient(DailyFortuneDraft("제목", "본문", "좋은 점", "조심할 점"))))
+        val fortune = fortuneGenerator(client, FakeLlmClient(GOOD_DRAFT))
             .generate(input, null, LocalDate.of(2027, 3, 5), Duration.ofSeconds(15))
 
         assertNull(fortune.headline)
@@ -84,7 +90,7 @@ class DailyFortuneGeneratorTest {
         val client = FakeSajuEngineClient(onToday = { EngineToday.parse(FakeEngine.response("saju-today.json")) })
 
         assertThrows<EngineResultException> {
-            DailyFortuneGenerator(client, DailyFortuneWriter(FakeLlmClient()))
+            fortuneGenerator(client, FakeLlmClient())
                 .generate(input, null, LocalDate.of(2027, 3, 6), Duration.ofSeconds(15))
         }
     }
@@ -94,10 +100,12 @@ class DailyFortuneGeneratorTest {
         val client = FakeSajuEngineClient(onToday = { throw EngineUnavailableException("잠시 응답 불가") })
 
         assertThrows<EngineUnavailableException> {
-            DailyFortuneGenerator(client, DailyFortuneWriter(FakeLlmClient()))
+            fortuneGenerator(client, FakeLlmClient())
                 .generate(input, null, LocalDate.of(2027, 3, 5), Duration.ofSeconds(15))
         }
     }
+
+    private fun fortuneGenerator(client: SajuEngineClient, llm: LlmClient) = DailyFortuneGenerator(client, dailyFortuneWriter(llm))
 
     private fun response(example: String): ObjectNode = FakeEngine.example(example)["response"] as ObjectNode
 }

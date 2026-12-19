@@ -33,7 +33,8 @@ class DailyFortuneGenerator(
     fun generate(input: SajuInput, concern: ConcernCategory?, date: LocalDate, timeout: Duration): DailyFortuneContent {
         val started = System.nanoTime()
         // 엔진은 오늘에 분야가 꼭 있어야 한다. 분야가 없는 예전 회원은 기본 분야로 묻는다(분야는 지니면 좋은 것의 장면만 바꾼다)
-        val today = client.today(EngineRequests.today(input, date, concern ?: DEFAULT_CONCERN))
+        val concernCategory = concern ?: DEFAULT_CONCERN
+        val today = client.today(EngineRequests.today(input, date, concernCategory))
         val question = today.version.question
 
         val iljin = today.iljin ?: throw EngineResultException(question, "iljin", "보류")
@@ -46,7 +47,7 @@ class DailyFortuneGenerator(
 
         val remaining = timeout.minusNanos(System.nanoTime() - started)
         if (remaining <= Duration.ZERO) throw LlmTimeoutException(DailyFortunePrompt.PURPOSE, timeout)
-        val generatedText = writer.write(today.materials, remaining)
+        val generatedText = writer.write(today.materials, concernCategory, remaining)
 
         val sentences = today.sentences
         return DailyFortuneContent(

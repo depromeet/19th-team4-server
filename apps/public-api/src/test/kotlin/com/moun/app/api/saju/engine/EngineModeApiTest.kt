@@ -247,7 +247,7 @@ class EngineModeApiTest {
         assertEquals("검은색", data["luckyColor"].asString())
         assertEquals("수첩", data["luckyItem"].asString())
         assertEquals("북쪽", data["luckyDirection"].asString())
-        assertEquals("집중의 날", data["adviceTitle"].asString())
+        assertEquals("한 가지 일에 오래 머무는 날", data["adviceTitle"].asString())
         // 화면이 읽는 여섯 구간은 시진 점수를 겹친 시간만큼 평균한 값이다
         assertEquals(
             mapOf("새벽" to 86, "아침" to 84, "오전" to 79, "낮" to 79, "저녁" to 79, "밤" to 87),
@@ -407,7 +407,14 @@ class EngineModeApiTest {
         override fun <T : Any> generate(request: LlmRequest, responseType: Class<T>): T {
             check(request.purpose == DailyFortunePrompt.PURPOSE) { "엔진 경로에서 부르지 않는 LLM: ${request.purpose}" }
             calls.incrementAndGet()
-            return responseType.cast(DailyFortuneDraft("집중의 날", "오늘은 한 가지 일에 오래 머물러 보세요.", "깊이 몰입할 수 있어요", "약속을 몰아 잡지 마세요"))
+            return responseType.cast(
+                DailyFortuneDraft(
+                    "한 가지 일에 오래 머무는 날",
+                    "오늘은 한 가지 일을 골라 오래 붙잡아 보세요. 알림을 잠시 꺼 두고 한 시간씩 끊어 가는 편이 수월해요.",
+                    "깊이 몰입해 끝내기",
+                    "약속을 한꺼번에 몰아 잡기",
+                ),
+            )
         }
     }
 
