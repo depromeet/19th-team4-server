@@ -19,6 +19,7 @@ class StoneQueryService(
     private val stones: StoneRepository,
     private val wishes: WishRepository,
     private val dailyMissions: DailyMissionQueryService,
+    private val assetUrls: StoneAssetUrls,
 ) {
     fun getDetail(id: Long, memberId: Long): StoneDetailResponse {
         val stone = stones.findByIdAndMemberId(id, memberId)
@@ -34,13 +35,19 @@ class StoneQueryService(
             }
             StoneType.MISSION -> {
                 val mission = dailyMissions.getRecord(checkNotNull(stone.dailyMissionId), memberId)
-                StoneDetailResponse.Mission(date = stone.stoneDate, name = mission.name, record = mission.record)
+                StoneDetailResponse.Mission(
+                    date = stone.stoneDate,
+                    name = mission.name,
+                    record = mission.record,
+                    assetNo = stone.assetNo,
+                    assetUrl = assetUrls.of(stone.assetNo),
+                )
             }
         }
     }
 
     fun listForWish(wishId: Long, memberId: Long): List<StoneResponse> =
-        stones.findForWishInStackOrder(wishId, memberId).map(StoneResponse::from)
+        stones.findForWishInStackOrder(wishId, memberId).map { StoneResponse.from(it, assetUrls) }
 
     fun countStacked(memberId: Long): Long = stones.countByMemberIdAndStatus(memberId, StoneStatus.STACKED)
 

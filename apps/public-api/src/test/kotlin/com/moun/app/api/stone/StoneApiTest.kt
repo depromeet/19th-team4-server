@@ -5,6 +5,7 @@ import com.moun.app.api.stone.service.StoneMissionService
 import com.moun.app.api.stone.service.StoneQueryService
 import com.moun.app.domain.mission.event.DailyMissionCompleted
 import com.moun.app.domain.stone.entity.StoneStatus
+import com.moun.app.domain.stone.entity.StoneType
 import com.moun.app.domain.wish.event.WishStarted
 import com.moun.app.support.testsupport.db.DatabaseCleaner
 import com.moun.app.support.testsupport.db.MySqlTestContainer
@@ -31,6 +32,8 @@ import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ImportTestcontainers(MySqlTestContainer::class)
@@ -123,11 +126,31 @@ class StoneApiTest {
         val foundationDetail = call("GET", "/stones/$foundation", 200)["data"]
         assertEquals(json.readTree("""{"date":"$day","content":"행복하기"}"""), foundationDetail)
         val recorded = call("GET", "/stones/$first", 200)["data"]
-        assertEquals(json.readTree("""{"date":"$day","name":"산책하기","record":"한 바퀴"}"""), recorded)
+        val firstAssetNo = tower.single { it.id == first }.assetNo
+        assertEquals(
+            json.readTree("""{"date":"$day","name":"산책하기","record":"한 바퀴","assetNo":$firstAssetNo,"assetUrl":null}"""),
+            recorded,
+        )
         val unrecorded = call("GET", "/stones/$second", 200)["data"]
         assertEquals(day.plusDays(1).toString(), unrecorded["date"].asString())
         assertEquals("산책하기", unrecorded["name"].asString())
         assertFalse(unrecorded.has("record"))
+    }
+
+    @Test
+    fun `한 돌탑의 미션돌은 이미지 번호가 겹치지 않고 주춧돌은 번호가 없다`() {
+        val granted = (1L..5L).map { grant(it, day.plusDays(it)) }
+        val stacked = call("POST", "/stones/${granted.first()}/stack", 200)["data"]
+        assertTrue(stacked.has("assetNo"))
+        assertTrue(stacked.has("assetUrl"))
+        assertTrue(stacked["assetUrl"].isNull)
+
+        val tower = queries.listForWish(wish, owner)
+        assertNull(tower.single { it.type == StoneType.FOUNDATION }.assetNo)
+        val missionAssets = tower.filter { it.type == StoneType.MISSION }.map { it.assetNo }
+        assertEquals(5, missionAssets.toSet().size)
+        assertTrue(missionAssets.all { it in 1..107 })
+        assertEquals(stacked["assetNo"].asInt(), tower.single { it.id == granted.first() }.assetNo)
     }
 
     private fun startWish(wishId: Long, memberId: Long) {

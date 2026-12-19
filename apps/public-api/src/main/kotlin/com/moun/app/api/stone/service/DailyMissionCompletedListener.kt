@@ -14,6 +14,7 @@ import java.time.LocalDateTime
 @Component
 class DailyMissionCompletedListener(
     private val stoneRepository: StoneRepository,
+    private val assetPicker: StoneAssetPicker,
     private val clock: Clock,
 ) {
     @EventListener
@@ -23,12 +24,14 @@ class DailyMissionCompletedListener(
             return
         }
 
+        val used = stoneRepository.findAssetNosByWishId(event.wishId)
         stoneRepository.save(
             Stone.mission(
                 dailyMissionId = event.dailyMissionId,
                 wishId = event.wishId,
                 memberId = event.memberId,
                 element = event.element,
+                assetNo = assetPicker.pick(used),
                 date = event.date,
                 grantedAt = LocalDateTime.ofInstant(clock.instant(), BusinessDay.ZONE),
             ),

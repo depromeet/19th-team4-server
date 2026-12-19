@@ -136,6 +136,7 @@ jobs:
           KAKAO_CLIENT_ID: ${{ vars.KAKAO_CLIENT_ID }}
           KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          STONE_ASSET_BASE_URL: ${{ vars.STONE_ASSET_BASE_URL }}
         run: |
           names=(
             MYSQL_ROOT_PASSWORD DB_USERNAME DB_PASSWORD BACKUP_BUCKET
@@ -157,8 +158,16 @@ jobs:
           if [[ -z "$ANTHROPIC_API_KEY" ]]; then
             echo "::warning::ANTHROPIC_API_KEY가 비어 있어 LLM 호출이 실패합니다"
           fi
+          # 미션돌 이미지를 올리고 CloudFront를 붙이기 전에도 배포할 수 있게 비어 있으면 경고만 한다. 비어 있으면 assetUrl이 null이다
+          if [[ -n "$STONE_ASSET_BASE_URL" && ( "$STONE_ASSET_BASE_URL" != https://* || "$STONE_ASSET_BASE_URL" == *"'"* ) ]]; then
+            echo "::error::STONE_ASSET_BASE_URL은 https://로 시작해야 하고 작은따옴표를 넣을 수 없습니다"
+            exit 1
+          fi
+          if [[ -z "$STONE_ASSET_BASE_URL" ]]; then
+            echo "::warning::STONE_ASSET_BASE_URL이 비어 있어 돌 응답의 assetUrl이 null입니다"
+          fi
           {
-            for name in "${names[@]}" ANTHROPIC_API_KEY; do
+            for name in "${names[@]}" ANTHROPIC_API_KEY STONE_ASSET_BASE_URL; do
               printf "%s='%s'\n" "$name" "${!name}"
             done
             printf "PUBLIC_API_IMAGE='%s'\n" "$DEPLOY_IMAGE"

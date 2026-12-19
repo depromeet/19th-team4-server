@@ -60,6 +60,8 @@ class StoneFoundationTest {
         assertEquals(StoneStatus.STACKED, foundation.status)
         assertEquals(0, foundation.stackOrder)
         assertEquals("WOOD", foundation.element)
+        assertNull(foundation.assetNo)
+        assertNull(foundation.assetUrl)
         assertEquals(date, foundation.stoneDate)
 
         val stone = stones.findById(foundation.id).orElseThrow()

@@ -9,12 +9,15 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
 @Service
-class StoneFoundationService(private val stoneRepository: StoneRepository) {
+class StoneFoundationService(
+    private val stoneRepository: StoneRepository,
+    private val assetUrls: StoneAssetUrls,
+) {
     @Transactional(readOnly = true)
     fun getFoundation(wishId: Long, memberId: Long): StoneResponse {
         val stone = stoneRepository.findByWishIdAndMemberIdAndType(wishId, memberId, StoneType.FOUNDATION)
             ?: throw DomainException(StoneErrorCode.STONE_NOT_FOUND)
 
-        return StoneResponse.from(stone)
+        return StoneResponse.from(stone, assetUrls)
     }
 }

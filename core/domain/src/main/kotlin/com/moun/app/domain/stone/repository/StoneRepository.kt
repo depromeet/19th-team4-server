@@ -31,6 +31,9 @@ interface StoneRepository : JpaRepository<Stone, Long> {
     )
     fun findForWishInStackOrder(wishId: Long, memberId: Long): List<Stone>
 
+    @Query("select stone.assetNo from Stone stone where stone.wishId = :wishId and stone.assetNo is not null")
+    fun findAssetNosByWishId(wishId: Long): List<Int>
+
     fun countByMemberIdAndStatus(memberId: Long, status: StoneStatus): Long
 
     @Query(

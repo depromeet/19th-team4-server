@@ -17,6 +17,8 @@ class Stone private constructor(
     val memberId: Long,
     @Column(length = 20)
     val element: String,
+    /** 미션돌의 이미지 에셋 번호. 주춧돌 이미지는 프론트가 사주로 정하므로 주춧돌은 null이다 */
+    val assetNo: Int?,
     val stoneDate: LocalDate,
     val grantedAt: LocalDateTime,
     val dailyMissionId: Long?,
@@ -51,18 +53,30 @@ class Stone private constructor(
     }
 
     companion object {
-        fun foundation(wishId: Long, memberId: Long, element: String, date: LocalDate, placedAt: LocalDateTime): Stone =
-            Stone(wishId, memberId, element, date, placedAt, null, StoneType.FOUNDATION, StoneStatus.STACKED, 0, placedAt)
+        fun foundation(
+            wishId: Long,
+            memberId: Long,
+            element: String,
+            date: LocalDate,
+            placedAt: LocalDateTime,
+        ): Stone = Stone(
+            wishId, memberId, element, null, date, placedAt, null, StoneType.FOUNDATION, StoneStatus.STACKED, 0, placedAt,
+        )
 
         fun mission(
             dailyMissionId: Long,
             wishId: Long,
             memberId: Long,
             element: String,
+            assetNo: Int,
             date: LocalDate,
             grantedAt: LocalDateTime,
-        ): Stone = Stone(
-            wishId, memberId, element, date, grantedAt, dailyMissionId, StoneType.MISSION, StoneStatus.RECEIVED, null, null,
-        )
+        ): Stone {
+            require(assetNo >= 1)
+            return Stone(
+                wishId, memberId, element, assetNo, date, grantedAt, dailyMissionId, StoneType.MISSION, StoneStatus.RECEIVED,
+                null, null,
+            )
+        }
     }
 }
