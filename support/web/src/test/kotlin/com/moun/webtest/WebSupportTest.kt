@@ -101,6 +101,7 @@ class WebSupportTest {
             TestErrorCode.TEST_NOT_FOUND to 404,
             TestErrorCode.TEST_CONFLICT to 409,
             TestErrorCode.TEST_INTERNAL to 500,
+            TestErrorCode.TEST_UNAVAILABLE to 503,
         )
         expected.forEach { (code, status) ->
             val result = call("GET", "/test/domain/${code.name}")

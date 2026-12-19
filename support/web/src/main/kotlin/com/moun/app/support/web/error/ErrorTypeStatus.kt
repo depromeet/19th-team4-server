@@ -14,6 +14,7 @@ object ErrorTypeStatus {
         ErrorType.NOT_FOUND -> HttpStatus.NOT_FOUND
         ErrorType.CONFLICT -> HttpStatus.CONFLICT
         ErrorType.INTERNAL -> HttpStatus.INTERNAL_SERVER_ERROR
+        ErrorType.UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE
     }
 
     /**

@@ -56,6 +56,7 @@ enum class TestErrorCode(
     TEST_NOT_FOUND("테스트 대상 없음", ErrorType.NOT_FOUND),
     TEST_CONFLICT("테스트 충돌", ErrorType.CONFLICT),
     TEST_INTERNAL("테스트 내부 오류", ErrorType.INTERNAL),
+    TEST_UNAVAILABLE("테스트 잠시 응답 불가", ErrorType.UNAVAILABLE),
     ;
 
     override val code: String get() = name
