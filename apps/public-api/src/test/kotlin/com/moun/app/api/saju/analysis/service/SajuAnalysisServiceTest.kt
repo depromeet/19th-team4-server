@@ -3,6 +3,14 @@ package com.moun.app.api.saju.analysis.service
 import com.moun.app.api.saju.analysis.FakeInterpretationClient
 import com.moun.app.api.saju.analysis.config.SajuAnalysisProperties
 import com.moun.app.api.saju.calculation.SajuCalculation
+import com.moun.app.api.saju.engine.EngineSajuAnalysisProducer
+import com.moun.app.api.saju.engine.SajuEngineMode
+import com.moun.app.client.sajuontology.SajuEngineClient
+import com.moun.app.api.saju.calculation.rule.RulePillarCalculator
+import com.moun.app.client.sajuontology.EngineReport
+import com.moun.app.client.sajuontology.EngineReportRequest
+import com.moun.app.client.sajuontology.EngineToday
+import com.moun.app.client.sajuontology.EngineTodayRequest
 import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.member.entity.Member
 import com.moun.app.domain.member.repository.MemberRepository
@@ -14,6 +22,7 @@ import com.moun.app.domain.saju.calculation.port.FlowScoreCalculator
 import com.moun.app.domain.saju.calculation.port.PillarCalculator
 import com.moun.app.domain.saju.calculation.port.YearFlow
 import com.moun.app.domain.saju.entity.AnalysisStatus
+import com.moun.app.domain.saju.entity.ResultFormat
 import com.moun.app.domain.saju.error.SajuErrorCode
 import com.moun.app.domain.saju.input.BirthDate
 import com.moun.app.domain.saju.input.CalendarType
@@ -92,7 +101,8 @@ class SajuAnalysisServiceTest {
         // 음력 2001-01-18 = 양력 2001-02-10
         assertEquals(LocalDate.of(2001, 2, 10), pillars.inputs.single().solarDate)
 
-        val calculation = completed.result!!.calculation
+        assertEquals(ResultFormat.LLM_V1, completed.resultFormat)
+        val calculation = checkNotNull(completed.result).calculation
         assertEquals(mapOf("pillars" to "fake-pillars:v1", "flow" to "fake-flow:v1"), calculation.engines)
         assertEquals("임", calculation.dayMaster.korean)
         assertNull(calculation.pillars.hour)
@@ -267,12 +277,15 @@ class SajuAnalysisServiceTest {
         )
         val calculation = SajuCalculation(pillars, flow, UnusedDailyFlowCalculator)
         val interpretation = SajuInterpretation(FakeInterpretationClient(), jsonMapper, properties)
-        val runner = SajuAnalysisRunner(repository, calculation, properties, clock, jsonMapper, interpretation, completion)
+        val mode = SajuEngineMode(SajuEngineMode.Mode.LLM)
+        // llm 설정에서는 엔진을 부르지 않는다. 불렀다면 실패한다
+        val engine = EngineSajuAnalysisProducer(UnusedEngineClient, RulePillarCalculator(), jsonMapper)
+        val runner = SajuAnalysisRunner(repository, calculation, properties, clock, jsonMapper, interpretation, completion, mode, engine)
         val executor = SajuAnalysisExecutor(properties)
         closeables += executor
         closeables += runner
         closeables += interpretation
-        return SajuAnalysisService(repository, executor, runner, properties, clock, jsonMapper, BusinessDay(clock))
+        return SajuAnalysisService(repository, executor, runner, properties, clock, BusinessDay(clock), StoredAnalysisReader(jsonMapper))
     }
 
     private fun awaitDone(service: SajuAnalysisService, key: String) =
@@ -346,4 +359,9 @@ class SajuAnalysisServiceTest {
     companion object {
         private val PILLARS = FourPillars(Pillar.parse("신사"), Pillar.parse("기축"), Pillar.parse("임신"), null)
     }
+}
+
+private object UnusedEngineClient : SajuEngineClient {
+    override fun today(request: EngineTodayRequest): EngineToday = error("llm 설정에서 엔진을 불렀습니다")
+    override fun report(request: EngineReportRequest): EngineReport = error("llm 설정에서 엔진을 불렀습니다")
 }

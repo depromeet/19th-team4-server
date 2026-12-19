@@ -116,6 +116,7 @@ class SajuAnalysisApiTest {
             val data = result.body["data"]
             assertEquals(key, data["requestKey"].asString())
             assertEquals("COMPLETED", data["status"].asString())
+            assertEquals("LLM_V1", data["resultFormat"].asString())
             val calculation = data["result"]["calculation"]
             assertEquals("IM", calculation["dayMaster"].asString())
             assertEquals("SIN", calculation["pillars"]["year"]["stem"].asString())
@@ -237,6 +238,8 @@ class SajuAnalysisApiTest {
         assertEquals(memberId, claimed.body["data"]["memberId"].asLong())
         assertEquals("2001-01-18", claimed.body["data"]["birthDate"].asString())
         assertTrue(claimed.body["data"]["gemstoneName"].isNull)
+        // 예전 응답처럼 계산 값을 최상위에도 준다
+        assertEquals(claimed.body["data"]["result"]["calculation"], claimed.body["data"]["calculation"])
         assertNull(reader.requireByMemberId(memberId).gemstoneSummary)
 
         assertEquals(claimed.body, me("POST", memberId, claimBody(key)).body)
@@ -245,6 +248,8 @@ class SajuAnalysisApiTest {
         assertEquals(key, current.body["data"]["requestKey"].asString())
         assertEquals("COMPLETED", current.body["data"]["status"].asString())
         assertEquals(claimed.body["data"]["result"], current.body["data"]["result"])
+        assertEquals("LLM_V1", claimed.body["data"]["resultFormat"].asString())
+        assertEquals("LLM_V1", current.body["data"]["resultFormat"].asString())
         assertError(me("GET", otherId), 404, "SAJU_PROFILE_NOT_FOUND")
         assertError(me("POST", otherId, claimBody(key)), 409, "SAJU_ANALYSIS_ALREADY_CLAIMED")
         assertError(me("PUT", otherId, body(requestKey = key)), 404, "SAJU_PROFILE_NOT_FOUND")

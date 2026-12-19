@@ -34,9 +34,7 @@ class MissionExplanationGenerator(
                     개운법: ${mission.title}
                     실천 안내: ${mission.description}
                     채우는 오행: ${mission.element.korean}
-                    일진: ${fortune.dayPillar}
-                    시간대별 점수: ${fortune.timeScores}
-                    운세 요약: ${fortune.summary}
+${fortune.explanationMaterial().prependIndent("                    ")}
                     소원: ${wish.content}
                 """.trimIndent(),
                 timeout = timeout,

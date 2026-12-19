@@ -41,7 +41,9 @@ class WishService(
         return try {
             requireNotNull(transaction.execute {
                 findActive(memberId)?.let { return@execute it.requireSameContent(normalized) }
-                val element = profiles.requireByMemberId(memberId).calculation.lackingElement
+                // 엔진이 주춧돌 기운을 보류하면 소원의 기운을 정할 수 없다
+                val element = profiles.requireByMemberId(memberId).foundationElement
+                    ?: throw DomainException(CommonErrorCode.INVALID_INPUT, "주춧돌의 기운을 정하려면 출생 시각을 확인해 주세요.")
                 val wish = insert(Wish(memberId, normalized, businessDay.today(), element)).toView()
                 events.publishEvent(WishStarted(wish.id, wish.memberId, wish.element, wish.startedOn))
                 wish

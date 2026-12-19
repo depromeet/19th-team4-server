@@ -12,13 +12,11 @@ import com.moun.app.infra.ai.LlmClient
 import com.moun.app.infra.ai.LlmRequest
 import com.moun.app.infra.ai.LlmTimeoutException
 import com.moun.app.infra.ai.generate
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Component
 import java.time.Duration
 import java.time.LocalDate
 
 @Component
-@ConditionalOnProperty(prefix = "saju.engine", name = ["daily"], havingValue = "llm", matchIfMissing = true)
 class LlmDailyFlowCalculator(
     private val llmClient: LlmClient,
 ) : DailyFlowCalculator {

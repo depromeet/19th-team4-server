@@ -4,6 +4,24 @@ import com.moun.app.api.auth.service.AccessTokenIssuer
 import com.moun.app.api.fortune.service.DailyFortuneService
 import com.moun.app.api.saju.calculation.llm.dailyFlowAnswer
 import com.moun.app.api.saju.profile.service.SajuProfileReader
+import com.moun.app.api.saju.analysis.dto.CalculationResult
+import com.moun.app.api.saju.analysis.dto.PillarResult
+import com.moun.app.api.saju.analysis.dto.PillarsResult
+import com.moun.app.api.saju.analysis.dto.LlmV1Result
+import com.moun.app.api.saju.analysis.dto.YearFlowResult
+import com.moun.app.api.saju.analysis.service.StoredAnalysisResult
+import com.moun.app.api.saju.analysis.service.StoredEngineAnalysis
+import com.moun.app.client.sajuontology.EngineReport
+import com.moun.app.api.saju.engine.EngineAdviceAnswer
+import com.moun.app.api.saju.engine.EngineAdvicePrompt
+import com.moun.app.client.sajuontology.FakeEngine
+import com.moun.app.api.saju.profile.service.SajuProfileView
+import com.moun.app.domain.saju.calculation.ganji.FiveElement
+import com.moun.app.domain.saju.entity.ResultFormat
+import com.moun.app.domain.saju.input.CalendarType
+import com.moun.app.domain.saju.input.ConcernCategory
+import com.moun.app.domain.saju.input.Gender
+import com.moun.app.domain.saju.input.SajuInputSnapshot
 import com.moun.app.domain.fortune.entity.DailyFortune
 import com.moun.app.domain.fortune.repository.DailyFortuneRepository
 import com.moun.app.domain.member.entity.Member
@@ -16,6 +34,7 @@ import com.moun.app.infra.ai.LlmRequest
 import com.moun.app.infra.ai.LlmTimeoutException
 import com.moun.app.support.testsupport.db.DatabaseCleaner
 import com.moun.app.support.testsupport.db.MySqlTestContainer
+import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
@@ -23,12 +42,16 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.boot.testcontainers.context.ImportTestcontainers
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.context.bean.override.convention.TestBean
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ObjectNode
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -107,7 +130,10 @@ class DailyFortuneApiTest {
         assertEquals("동쪽", firstData["luckyDirection"].asString())
         val stored = checkNotNull(fortunes.findByMemberIdAndFortuneDate(member.id, firstDate))
         assertEquals("llm:v3", stored.calculationEngine)
-        assertEquals(70, stored.timeScores["아침"])
+        assertEquals(70, jsonMapper.readTree(stored.timeScores)["아침"].asInt())
+        assertEquals(ResultFormat.LLM_V1, stored.resultFormat)
+        assertEquals("LLM_V1", firstData["resultFormat"].asString())
+        assertTrue(firstData["iljin"].isNull)
         assertEquals("정리하기", stored.text.adviceTitle)
 
         testClock.now = BEFORE_MIDNIGHT.plusSeconds(1)
@@ -124,7 +150,7 @@ class DailyFortuneApiTest {
         val date = LocalDate.of(2027, 3, 1)
         val scores = mapOf("아침" to 70, "낮" to 55, "저녁" to 80, "밤" to 40)
         val text = checkNotNull(dailyFlowAnswer().toReading()).text
-        fortunes.saveAndFlush(DailyFortune(member.id, date, SajuTables.dayPillar(date).toString(), scores, text, "llm:v2"))
+        fortunes.saveAndFlush(DailyFortune(member.id, date, SajuTables.dayPillar(date).toString(), jsonMapper.writeValueAsString(scores), text, "llm:v2"))
 
         val response = get(member.id)
 
@@ -192,16 +218,100 @@ class DailyFortuneApiTest {
 
     private fun memberWithProfile(): Member {
         val member = members.save(Member())
-        val fixture = Mockito.mock(SajuProfileReader::class.java, Mockito.RETURNS_DEEP_STUBS)
-        val profile = fixture.requireByMemberId(member.id)
-        val pillars = profile.calculation.pillars
-        Mockito.`when`(pillars.year.stem).thenReturn(HeavenlyStem.IM)
-        Mockito.`when`(pillars.year.branch).thenReturn(EarthlyBranch.SIN)
-        Mockito.`when`(pillars.month.stem).thenReturn(HeavenlyStem.JEONG)
-        Mockito.`when`(pillars.month.branch).thenReturn(EarthlyBranch.MI)
-        Mockito.`when`(pillars.day.stem).thenReturn(HeavenlyStem.JEONG)
-        Mockito.`when`(pillars.day.branch).thenReturn(EarthlyBranch.YU)
-        Mockito.`when`(pillars.hour).thenReturn(null)
+        val pillar = { stem: HeavenlyStem, branch: EarthlyBranch -> PillarResult(stem, branch) }
+        val flow = YearFlowResult(2027, 50, List(12) { 50 }, 1, 1)
+        val calculation = CalculationResult(
+            emptyMap(),
+            PillarsResult(pillar(HeavenlyStem.IM, EarthlyBranch.SIN), pillar(HeavenlyStem.JEONG, EarthlyBranch.MI), pillar(HeavenlyStem.JEONG, EarthlyBranch.YU), null),
+            HeavenlyStem.JEONG, emptyMap(), FiveElement.FIRE, flow, flow,
+        )
+        val snapshot = SajuInputSnapshot("김하늘", Gender.FEMALE, "2001-01-18", CalendarType.SOLAR, false, null)
+        val profile = SajuProfileView(member.id, "key", snapshot, ConcernCategory.CAREER, StoredAnalysisResult.Llm(LlmV1Result(calculation)))
+        Mockito.doReturn(profile).`when`(profiles).requireByMemberId(member.id)
+        return member
+    }
+
+    @Test
+    fun `llm 설정이어도 엔진 분석만 있는 회원의 운세는 엔진으로 만든다`() {
+        val member = engineMember()
+
+        val response = get(member.id)
+
+        assertEquals(200, response.statusCode(), response.body())
+        val data = jsonMapper.readTree(response.body())["data"]
+        assertEquals("ENGINE_V2", data["resultFormat"].asString())
+        assertEquals("엔진 조언 1", data["adviceTitle"].asString())
+        assertEquals("방해받지 않고 나만의 작업에 집중하기 좋아요", data["headline"].asString())
+        // 행운 방향은 방위 이름만, 행운 색과 지니면 좋은 것은 지니면 좋은 것 문장이다
+        assertEquals("북쪽", data["luckyDirection"].asString())
+        assertEquals("검은색", data["luckyColor"].asString())
+        assertEquals("수첩", data["luckyItem"].asString())
+        assertEquals("north", data["luck"]["direction"].asString())
+        assertEquals("WATER", data["luck"]["element"].asString())
+        assertEquals(6, data["timeScores"].size())
+        assertEquals(12, data["timeFlow"]["sijin"].size())
+        assertEquals(5, data["timeFlow"]["dayParts"].size())
+        val body = FakeEngine.mapper.readTree(engine.requests.last().body)
+        assertEquals("saju.today@1", body["question"].asString())
+        assertEquals("career", body["input"]["concern_category"].asString())
+
+        val stored = checkNotNull(fortunes.findByMemberIdAndFortuneDate(member.id, LocalDate.of(2027, 3, 1)))
+        assertEquals(ResultFormat.ENGINE_V2, stored.resultFormat)
+        val engineResult = jsonMapper.readTree(stored.engineResult)
+        assertEquals("ENGINE_V2", engineResult["format"].asString())
+        assertEquals("saju.today@1.1.0", engineResult["version"]["question"].asString())
+        assertEquals("2027-03-01", engineResult["raw"]["results"]["iljin"]["date"].asString())
+
+        // 저장한 원문으로 다시 만든 응답이 처음 응답과 같다
+        val repeated = get(member.id)
+        assertEquals(jsonMapper.readTree(response.body()), jsonMapper.readTree(repeated.body()))
+        assertEquals(1, llm.calls.get())
+    }
+
+    @Test
+    fun `엔진이 잠시 응답하지 못하고 저장한 운세가 없으면 503을 반환한다`() {
+        val member = engineMember()
+        engine.reply("/v1/evaluate", FakeEngine.Reply(503, """{"error":{"code":"engine.busy","message":"잠시 뒤","retryable":true}}"""))
+        try {
+            val failed = get(member.id)
+
+            assertEquals(503, failed.statusCode(), failed.body())
+            assertEquals("FORTUNE_NOT_READY", jsonMapper.readTree(failed.body())["code"].asString())
+            assertEquals(0L, fortunes.count())
+            assertEquals(0, llm.calls.get())
+        } finally {
+            engine.respond("/v1/evaluate", TODAY)
+        }
+    }
+
+    @Test
+    fun `엔진이 요청을 거절하면 500을 반환한다`() {
+        val member = engineMember()
+        engine.reply("/v1/evaluate", FakeEngine.Reply(400, """{"error":{"code":"input.schema","message":"형식","retryable":false}}"""))
+        try {
+            val failed = get(member.id)
+
+            assertEquals(500, failed.statusCode(), failed.body())
+            assertEquals("INTERNAL_ERROR", jsonMapper.readTree(failed.body())["code"].asString())
+            assertEquals(0L, fortunes.count())
+        } finally {
+            engine.respond("/v1/evaluate", TODAY)
+        }
+    }
+
+    private fun engineMember(): Member {
+        val member = members.save(Member())
+        val snapshot = SajuInputSnapshot("김하늘", Gender.FEMALE, "2001-01-18", CalendarType.SOLAR, false, null)
+        val raw = FakeEngine.response("saju-report-career.json")
+        val pillar = { stem: HeavenlyStem, branch: EarthlyBranch -> PillarResult(stem, branch) }
+        val stored = StoredEngineAnalysis(
+            version = StoredEngineAnalysis.Version("saju.report@2.3.0", null, null, null, null),
+            pillars = PillarsResult(pillar(HeavenlyStem.IM, EarthlyBranch.SIN), pillar(HeavenlyStem.JEONG, EarthlyBranch.MI), pillar(HeavenlyStem.JEONG, EarthlyBranch.YU), null),
+            pillarEngine = "rule:v1",
+            wishes = emptyList(),
+            raw = jsonMapper.readTree(raw),
+        )
+        val profile = SajuProfileView(member.id, "key", snapshot, ConcernCategory.CAREER, StoredAnalysisResult.Engine(stored, EngineReport.parse(raw), 2027))
         Mockito.doReturn(profile).`when`(profiles).requireByMemberId(member.id)
         return member
     }
@@ -235,6 +345,9 @@ class DailyFortuneApiTest {
                 check(it.await(10, TimeUnit.SECONDS)) { "경쟁 요청이 생성에 진입하지 않았습니다." }
             }
             if (timeoutFirst && call == 1) throw LlmTimeoutException(request.purpose, request.timeout)
+            if (request.purpose == EngineAdvicePrompt.PURPOSE) {
+                return responseType.cast(EngineAdviceAnswer("엔진 조언 $call", "천천히 정리해 보세요.", "정리", "서두르기"))
+            }
             return responseType.cast(dailyFlowAnswer("운세 $call"))
         }
 
@@ -247,6 +360,29 @@ class DailyFortuneApiTest {
 
     companion object {
         private val BEFORE_MIDNIGHT = Instant.parse("2027-03-01T14:59:59Z")
+
+        // 엔진 분석만 있는 회원의 운세에서만 부른다. 예시의 날짜를 요청한 날짜로 바꿔 답한다
+        private val TODAY: (JsonNode?) -> FakeEngine.Reply = { body ->
+            val response = FakeEngine.example("saju-today.json").get("response") as ObjectNode
+            (response.get("results").get("iljin") as ObjectNode).put("date", body!!.get("time_scope").get("date").asString())
+            FakeEngine.Reply(200, FakeEngine.mapper.writeValueAsString(response))
+        }
+        private val engine = FakeEngine().apply { respond("/v1/evaluate", TODAY) }
+
+        @JvmStatic
+        @DynamicPropertySource
+        fun engineUrl(registry: DynamicPropertyRegistry) {
+            registry.add("saju-engine.mode") { "http" }
+            registry.add("saju-engine.base-url") { engine.baseUrl }
+            registry.add("saju-engine.retry-backoff") { "10ms" }
+        }
+
+        @JvmStatic
+        @AfterAll
+        fun closeEngine() {
+            engine.close()
+        }
+
         @JvmStatic fun testClock(): Clock = TestClock()
         @JvmStatic fun testLlm(): LlmClient = TestLlm()
     }

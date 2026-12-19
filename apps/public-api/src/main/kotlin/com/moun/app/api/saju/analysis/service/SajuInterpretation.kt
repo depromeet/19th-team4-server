@@ -1,15 +1,15 @@
 package com.moun.app.api.saju.analysis.service
 
 import com.moun.app.api.saju.analysis.config.SajuAnalysisProperties
-import com.moun.app.api.saju.analysis.dto.BasicCard
+import com.moun.app.api.saju.analysis.dto.LlmV1BasicCard
 import com.moun.app.api.saju.analysis.dto.CalculationResult
-import com.moun.app.api.saju.analysis.dto.ConcernCard
+import com.moun.app.api.saju.analysis.dto.LlmV1ConcernCard
 import com.moun.app.api.saju.analysis.dto.GemResult
-import com.moun.app.api.saju.analysis.dto.InterpretationCards
-import com.moun.app.api.saju.analysis.dto.LackingElementCard
-import com.moun.app.api.saju.analysis.dto.PastYearCard
-import com.moun.app.api.saju.analysis.dto.SajuAnalysisResult
-import com.moun.app.api.saju.analysis.dto.TargetYearCard
+import com.moun.app.api.saju.analysis.dto.LlmV1Cards
+import com.moun.app.api.saju.analysis.dto.LlmV1LackingElementCard
+import com.moun.app.api.saju.analysis.dto.LlmV1PastYearCard
+import com.moun.app.api.saju.analysis.dto.LlmV1Result
+import com.moun.app.api.saju.analysis.dto.LlmV1TargetYearCard
 import com.moun.app.api.saju.analysis.dto.WishSuggestions
 import com.moun.app.api.saju.calculation.llm.Answer
 import com.moun.app.api.saju.calculation.llm.withOneRetry
@@ -45,17 +45,17 @@ class SajuInterpretation(
         name: String,
         concern: ConcernCategory?,
         deadline: Long,
-    ): SajuAnalysisResult {
+    ): LlmV1Result {
         // 출생 입력 대신 계산 결과, 호칭, 고민 분야만 보낸다.
         val input = jsonMapper.writeValueAsString(
-            mapOf("calculation" to calculation, "address" to address(name), "concernCategory" to concern),
+            mapOf("calculation" to calculation, "address" to FormOfAddress.of(name), "concernCategory" to concern),
         )
         val completions = ExecutorCompletionService<Unit>(executor)
         val futures = mutableListOf<Future<Unit>>()
         lateinit var basic: BasicInterpretation
-        lateinit var past: PastYearCard
-        lateinit var target: TargetYearCard
-        lateinit var focus: ConcernCard
+        lateinit var past: LlmV1PastYearCard
+        lateinit var target: LlmV1TargetYearCard
+        lateinit var focus: LlmV1ConcernCard
         lateinit var wishes: WishSuggestions
         try {
             futures += completions.submit {
@@ -64,18 +64,18 @@ class SajuInterpretation(
                     ::validBasic)
             }
             futures += completions.submit {
-                past = section<PastYearCard>("past-year", input, deadline, "지난해의 흐름을 제목과 본문으로 해석한다.") {
+                past = section<LlmV1PastYearCard>("past-year", input, deadline, "지난해의 흐름을 제목과 본문으로 해석한다.") {
                     short(it.title) && prose(it.description)
                 }
             }
             futures += completions.submit {
-                target = section<TargetYearCard>("target-year", input, deadline, "대상 연도의 한 줄 요약, 전체 풀이(description), 상반기와 하반기, 지난해와 달라지는 점, 올해를 관통하는 말(motto)을 쓴다.") {
+                target = section<LlmV1TargetYearCard>("target-year", input, deadline, "대상 연도의 한 줄 요약, 전체 풀이(description), 상반기와 하반기, 지난해와 달라지는 점, 올해를 관통하는 말(motto)을 쓴다.") {
                     short(it.summary) && text(it.motto, 60) && text(it.description, 240) &&
                         prose(it.firstHalf, it.secondHalf, it.changeFromPastYear)
                 }
             }
             futures += completions.submit {
-                focus = section<ConcernCard>("concern", input, deadline,
+                focus = section<LlmV1ConcernCard>("concern", input, deadline,
                     "고민 분야 풀이와 분기별 조언(1~4분기 순서로 정확히 4개), 잡을 것과 피할 것을 쓴다. 고민 분야가 null이면 대상 연도 전반을 다룬다.") {
                     it.quarterlyGuidance.size == 4 &&
                         prose(it.overview, it.pursue, it.avoid, *it.quarterlyGuidance.toTypedArray())
@@ -92,10 +92,10 @@ class SajuInterpretation(
                 finished.get()
             }
             val element = calculation.dayMaster.element.korean
-            return SajuAnalysisResult(
+            return LlmV1Result(
                 calculation,
                 GemResult("${basic.gemModifier.trim()} ${element}의 돌", basic.gemSummary.trim()),
-                InterpretationCards(past, basic.basic, target, focus, basic.lackingElement),
+                LlmV1Cards(past, basic.basic, target, focus, basic.lackingElement),
                 WishSuggestions(wishes.main.map(String::trim)),
             )
         } finally {
@@ -140,28 +140,18 @@ class SajuInterpretation(
         it.codePointCount(0, it.length) in 1..max
     } ?: false
 
-    private fun address(name: String): String {
-        if (name.any { it in '가'..'힣' } && name.contains(' ')) return "${name.substringAfter(' ')}님"
-        if (name.all { it in '가'..'힣' } && name.length >= 2) {
-            val surnameLength = if (name.length >= 3 && name.take(2) in COMPOUND_SURNAMES) 2 else 1
-            return "${name.drop(surnameLength)}님"
-        }
-        return "당신"
-    }
-
     override fun close() {
         executor.shutdownNow()
     }
 
     private companion object {
         const val PARTS = 5
-        val COMPOUND_SURNAMES = setOf("남궁", "독고", "동방", "망절", "사공", "서문", "선우", "소봉", "어금", "장곡", "제갈", "황목", "황보")
     }
 }
 
 internal data class BasicInterpretation(
     val gemModifier: String,
     val gemSummary: String,
-    val basic: BasicCard,
-    val lackingElement: LackingElementCard,
+    val basic: LlmV1BasicCard,
+    val lackingElement: LlmV1LackingElementCard,
 )

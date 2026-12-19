@@ -36,7 +36,7 @@ class SajuAnalysisController(
             "입력을 바꾸려면 새 requestKey를 만든다.",
     )
     @ApiResponse(responseCode = "202", description = "분석 중(PENDING). GET으로 1~2초마다 조회한다")
-    @ApiResponse(responseCode = "200", description = "이미 끝났거나(COMPLETED, result 포함) 실패함(FAILED)")
+    @ApiResponse(responseCode = "200", description = "이미 끝났거나(COMPLETED, resultFormat과 result 포함) 실패함(FAILED)")
     @ApiResponse(
         responseCode = "400",
         description = "INVALID_INPUT: 필수 값이 없거나 형식이 다름, 없는 날짜, 1900년 전이나 오늘 뒤의 생년월일, 양력인데 윤달, 이름이 10자를 넘거나 한글·영문 외 문자가 있음",
@@ -54,7 +54,12 @@ class SajuAnalysisController(
         return if (view.status == AnalysisStatus.PENDING) ApiResult.accepted(body) else ApiResult.ok(body)
     }
 
-    @Operation(summary = "사주 분석 조회", description = "로그인 없이 부른다. 지금 상태와, 끝났으면 결과를 준다.")
+    @Operation(
+        summary = "사주 분석 조회",
+        description = "로그인 없이 부른다. 지금 상태와, 끝났으면 결과를 준다. result의 모양은 resultFormat이 정한다: " +
+            "LLM_V1은 지금까지의 모양, ENGINE_V2는 사주 엔진 계약을 따른 모양이다. 형식은 지금 설정이 아니라 분석을 만든 경로로 정해진다. " +
+            "ENGINE_V2에서 정해지지 않은 값은 null이고 onHold에 경로와 까닭이 있다.",
+    )
     @ApiResponse(responseCode = "200", description = "조회 성공")
     @ApiResponse(
         responseCode = "400",
@@ -71,8 +76,11 @@ class SajuAnalysisController(
         @PathVariable @Pattern(regexp = SajuAnalysisRequest.REQUEST_KEY_PATTERN) requestKey: String,
     ): ApiResult<SajuAnalysisResponse> = ApiResult.ok(SajuAnalysisResponse.of(sajuAnalysisService.get(requestKey)))
 
-    @Operation(summary = "추천 소원 조회", description = "로그인 전 분석의 추천 소원. 예전 완료 결과에는 추천이 없을 수 있다.")
-    @ApiResponse(responseCode = "200", description = "추천 소원 main 3개, more 3개 또는 예전 결과의 경우 null")
+    @Operation(
+        summary = "추천 소원 조회",
+        description = "로그인 전 분석의 추천 소원. 예전 완료 결과에는 추천이 없을 수 있다. ENGINE_V2 결과의 main은 엔진 추천 소원이고 more는 빈 배열이다.",
+    )
+    @ApiResponse(responseCode = "200", description = "추천 소원 main(최대 3개, 엔진 문장이 초고면 빠져 더 적을 수 있음), more(ENGINE_V2는 빈 배열). 추천이 없는 결과(예전 결과, 고민 분야 없는 엔진 결과)는 null")
     @ApiResponse(responseCode = "400", description = "INVALID_INPUT: requestKey가 UUID 형식이 아님",
         content = [Content(schema = Schema(implementation = ApiErrorResponse::class))])
     @ApiResponse(responseCode = "404", description = "SAJU_ANALYSIS_NOT_FOUND: 없는 키이거나 회원이 이미 가져간 분석",

@@ -176,7 +176,7 @@ class WishServiceTest {
 
     private fun reader(): SajuProfileReader {
         val profile = mockk<SajuProfileView>()
-        every { profile.calculation.lackingElement } returns FiveElement.WOOD
+        every { profile.foundationElement } returns FiveElement.WOOD
         return mockk<SajuProfileReader>().also {
             every { it.requireByMemberId(any()) } returns profile
         }

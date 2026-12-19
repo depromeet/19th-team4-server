@@ -1,5 +1,6 @@
 package com.moun.app.domain.saju.repository
 
+import com.moun.app.domain.saju.entity.ResultFormat
 import com.moun.app.domain.saju.entity.SajuAnalysis
 import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
@@ -41,15 +42,15 @@ interface SajuAnalysisRepository : JpaRepository<SajuAnalysis, Long> {
     @Query(RESTART + "a.id = :id AND a.memberId = :memberId" + RESTARTABLE)
     fun restartOwned(id: Long, memberId: Long, now: LocalDateTime, staleBefore: LocalDateTime): Int
 
-    /** [attempt]번째 실행이 아직 최신이고 PENDING이면 결과를 저장하고 끝낸다 */
+    /** [attempt]번째 실행이 아직 최신이고 PENDING이면 결과와 그 모양([format])을 저장하고 끝낸다 */
     @Transactional
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(
         "UPDATE SajuAnalysis a " +
-            "SET a.status = $COMPLETED, a.result = :result, a.completedAt = :now, a.updatedAt = :now " +
+            "SET a.status = $COMPLETED, a.result = :result, a.resultFormat = :format, a.completedAt = :now, a.updatedAt = :now " +
             "WHERE a.id = :id AND a.attempt = :attempt AND a.status = $PENDING",
     )
-    fun complete(id: Long, attempt: Int, result: String, now: LocalDateTime): Int
+    fun complete(id: Long, attempt: Int, result: String, now: LocalDateTime, format: ResultFormat = ResultFormat.LLM_V1): Int
 
     /** [attempt]번째 실행이 아직 최신이고 PENDING이면 실패로 둔다 */
     @Transactional

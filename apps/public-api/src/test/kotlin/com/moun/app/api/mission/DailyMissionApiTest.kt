@@ -383,7 +383,7 @@ class DailyMissionApiTest {
 
     private fun saveFortune(fortuneDate: LocalDate) {
         val text = DailyFortuneText("테스트 운세", "정리하기", "천천히 정리해 보세요.", "정리", "서두르기", "책", "초록", "동쪽")
-        fortunes.save(DailyFortune(member.id, fortuneDate, "갑자", mapOf("morning" to 70), text, "test:v1"))
+        fortunes.save(DailyFortune(member.id, fortuneDate, "갑자", """{"morning":70}""", text, "test:v1"))
     }
 
     private fun entry(title: String): Mission = catalog.save(Mission(FiveElement.EARTH, title, "Fixture instructions"))
