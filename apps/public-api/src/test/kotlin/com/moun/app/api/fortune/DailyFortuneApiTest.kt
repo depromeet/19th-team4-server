@@ -70,7 +70,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+// 설정은 LLM 경로로 두고, 엔진 분석만 있는 회원의 운세가 엔진으로 만들어지는 것도 함께 본다
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = ["saju.generation.mode=llm"])
 @ImportTestcontainers(MySqlTestContainer::class)
 class DailyFortuneApiTest {
     @LocalServerPort private var port: Int = 0

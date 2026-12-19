@@ -44,7 +44,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+// LLM 경로의 분석 흐름을 본다. 엔진 경로는 EngineModeApiTest가 본다
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = ["saju.generation.mode=llm"])
 @ImportTestcontainers(MySqlTestContainer::class)
 class SajuAnalysisApiTest {
     @LocalServerPort

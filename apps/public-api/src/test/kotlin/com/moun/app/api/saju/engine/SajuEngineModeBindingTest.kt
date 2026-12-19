@@ -22,10 +22,10 @@ class SajuEngineModeBindingTest {
     }
 
     @Test
-    fun `경로 스위치가 없으면 llm이다`() {
+    fun `경로 스위치가 없으면 사주 엔진 경로다`() {
         val mode = bind(env = mapOf("SAJU_ENGINE_MODE" to "stub"), properties = emptyMap())
 
-        assertEquals(SajuEngineMode.Mode.LLM, mode.mode)
+        assertEquals(SajuEngineMode.Mode.ONTOLOGY, mode.mode)
     }
 
     private fun bind(env: Map<String, Any>, properties: Map<String, Any>): SajuEngineMode {
