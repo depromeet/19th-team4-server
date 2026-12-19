@@ -3,6 +3,7 @@ package com.moun.app.api.wish.service
 import com.moun.app.api.saju.profile.service.SajuProfileReader
 import com.moun.app.api.saju.profile.service.SajuProfileView
 import com.moun.app.api.wish.config.WishProperties
+import com.moun.app.domain.ReferenceTables
 import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.member.entity.Member
 import com.moun.app.domain.member.repository.MemberRepository
@@ -62,7 +63,7 @@ class WishServiceTest {
 
     @AfterEach
     fun clean() {
-        DatabaseCleaner(dataSource).clean()
+        DatabaseCleaner(dataSource, ReferenceTables.NAMES).clean()
         listener.events.clear()
         listener.failure = null
     }

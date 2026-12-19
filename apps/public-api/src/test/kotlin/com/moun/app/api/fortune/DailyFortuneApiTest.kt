@@ -16,6 +16,7 @@ import com.moun.app.api.saju.engine.EngineAdviceAnswer
 import com.moun.app.api.saju.engine.EngineAdvicePrompt
 import com.moun.app.client.sajuontology.FakeEngine
 import com.moun.app.api.saju.profile.service.SajuProfileView
+import com.moun.app.domain.ReferenceTables
 import com.moun.app.domain.saju.calculation.ganji.FiveElement
 import com.moun.app.domain.saju.entity.ResultFormat
 import com.moun.app.domain.saju.input.CalendarType
@@ -100,7 +101,7 @@ class DailyFortuneApiTest {
     fun clean() {
         testClock.now = BEFORE_MIDNIGHT
         llm.reset()
-        DatabaseCleaner(dataSource).clean()
+        DatabaseCleaner(dataSource, ReferenceTables.NAMES).clean()
     }
 
     @Test

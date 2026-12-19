@@ -1,18 +1,20 @@
 package com.moun.app.api.stone.service
 
-import com.moun.app.api.stone.config.StoneAssetProperties
 import org.junit.jupiter.api.Test
 import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DefaultMissionAssetPickerTest {
-    private fun picker(count: Int = 107, seed: Int = 7) =
-        DefaultMissionAssetPicker(StoneAssetProperties(mission = StoneAssetProperties.Mission(count = count)), Random(seed))
+    private fun picker(count: Int = 107, seed: Int = 7, inactive: Set<Int> = emptySet()) = DefaultMissionAssetPicker(
+        catalogOf((1..count).map { missionAsset(it, active = it !in inactive) }),
+        Random(seed),
+    )
 
     @Test
-    fun `범위 안에서 고르고 최근 번호를 피한다`() {
+    fun `목록 안에서 고르고 최근 번호를 피한다`() {
         val picker = picker()
         assertTrue(picker.pick(emptyList()) in 1..107)
         assertEquals(107, picker.pick((1..106).toList()))
@@ -25,7 +27,7 @@ class DefaultMissionAssetPickerTest {
     }
 
     @Test
-    fun `최근 번호가 범위를 모두 덮으면 전체에서 고르고 범위 밖 번호는 영향이 없다`() {
+    fun `최근 번호가 후보를 모두 덮으면 후보 전체에서 고르고 목록에 없는 번호는 영향이 없다`() {
         assertTrue(picker(count = 3).pick(listOf(1, 2, 3)) in 1..3)
         assertEquals(2, picker(count = 2).pick(listOf(1, 150)))
     }
@@ -37,5 +39,13 @@ class DefaultMissionAssetPickerTest {
         assertFalse(1 in picks || 2 in picks)
         assertEquals((3..12).toSet(), picks.toSet())
         assertEquals(picker(seed = 3).pick(emptyList()), picker(seed = 3).pick(emptyList()))
+    }
+
+    @Test
+    fun `꺼진 이미지는 고르지 않고 고를 이미지가 없으면 null이다`() {
+        val picker = picker(count = 5, inactive = setOf(2, 4))
+        assertEquals(setOf(1, 3, 5), List(200) { picker.pick(emptyList()) }.toSet())
+        assertNull(picker(count = 2, inactive = setOf(1, 2)).pick(emptyList()))
+        assertNull(DefaultMissionAssetPicker(catalogOf(emptyList()), Random(1)).pick(emptyList()))
     }
 }

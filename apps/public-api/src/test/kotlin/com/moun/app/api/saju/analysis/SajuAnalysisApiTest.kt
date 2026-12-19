@@ -3,6 +3,7 @@ package com.moun.app.api.saju.analysis
 import com.moun.app.api.auth.service.AccessTokenIssuer
 import com.moun.app.api.saju.profile.service.SajuProfileReader
 import com.moun.app.api.saju.profile.service.SajuProfileService
+import com.moun.app.domain.ReferenceTables
 import com.moun.app.domain.member.entity.Member
 import com.moun.app.domain.member.repository.MemberRepository
 import com.moun.app.domain.stone.repository.StoneRepository
@@ -89,7 +90,7 @@ class SajuAnalysisApiTest {
     fun tearDown() {
         (llmClient as FakeInterpretationClient).overrideAnswer = { null }
         startedPublicAnalyses.forEach(::awaitAnalysis)
-        DatabaseCleaner(dataSource).clean()
+        DatabaseCleaner(dataSource, ReferenceTables.NAMES).clean()
     }
 
     @Test

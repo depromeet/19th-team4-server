@@ -3,6 +3,7 @@ package com.moun.app.api.auth
 import com.moun.app.client.sociallogin.SocialLoginClient
 import com.moun.app.client.sociallogin.SocialProvider
 import com.moun.app.client.sociallogin.error.InvalidSocialCredentialException
+import com.moun.app.domain.ReferenceTables
 import com.moun.app.support.testsupport.db.DatabaseCleaner
 import com.moun.app.support.testsupport.db.MySqlTestContainer
 import org.junit.jupiter.api.AfterEach
@@ -56,7 +57,7 @@ class AuthApiTest {
 
     @AfterEach
     fun tearDown() {
-        DatabaseCleaner(dataSource).clean()
+        DatabaseCleaner(dataSource, ReferenceTables.NAMES).clean()
         kakao.reset()
     }
 

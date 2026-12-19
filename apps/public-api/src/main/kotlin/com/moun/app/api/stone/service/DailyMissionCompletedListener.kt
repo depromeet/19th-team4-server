@@ -27,10 +27,10 @@ class DailyMissionCompletedListener(
             return
         }
 
-        val recent = if (assetProperties.mission.recent == 0) {
+        val recent = if (assetProperties.recent == 0) {
             emptyList()
         } else {
-            stoneRepository.findRecentAssetNosByWishId(event.wishId, Limit.of(assetProperties.mission.recent))
+            stoneRepository.findRecentAssetNosByWishId(event.wishId, Limit.of(assetProperties.recent))
         }
         stoneRepository.save(
             Stone.mission(

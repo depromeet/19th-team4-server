@@ -3,6 +3,7 @@ package com.moun.app.api.stone
 import com.moun.app.api.auth.service.AccessTokenIssuer
 import com.moun.app.api.stone.service.StoneMissionService
 import com.moun.app.api.stone.service.StoneQueryService
+import com.moun.app.domain.ReferenceTables
 import com.moun.app.domain.mission.event.DailyMissionCompleted
 import com.moun.app.domain.stone.entity.StoneStatus
 import com.moun.app.domain.stone.entity.StoneType
@@ -71,7 +72,7 @@ class StoneApiTest {
     fun setUp() = startWish(wish, owner)
 
     @AfterEach
-    fun tearDown() = DatabaseCleaner(dataSource).clean()
+    fun tearDown() = DatabaseCleaner(dataSource, ReferenceTables.NAMES).clean()
 
     @Test
     fun `두 미션돌을 동시에 쌓아도 순서가 다르고 재요청은 같은 돌을 반환한다`() {
