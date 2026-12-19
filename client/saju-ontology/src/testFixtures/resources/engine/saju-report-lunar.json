@@ -1,0 +1,1741 @@
+{
+  "description": "결과 리포트: 합성 인물 person-007, 음력, 시각 앎, 분야 study, 볼 해 2027",
+  "request": {
+    "question": "saju.report",
+    "profile": "balanced-kr.v1",
+    "subjects": [
+      {
+        "id": "me",
+        "birth": {
+          "calendar": "lunar",
+          "date": "1999-03-21",
+          "time": "05:45",
+          "place": {
+            "timezone": "Asia/Seoul"
+          },
+          "sex": "male",
+          "leap_month": false
+        }
+      }
+    ],
+    "time_scope": {
+      "kind": "range",
+      "unit": "saju_year",
+      "year": 2027
+    },
+    "input": {
+      "concern_category": "study"
+    }
+  },
+  "response": {
+    "results": {
+      "basis": {
+        "profile": "balanced-kr.v1",
+        "structure_hash": "991dab08e25d365b03aa770f2e0dd31046d22158eaee18c98c3977b8fbb70ad8",
+        "asset_hash": "55d98ff82100",
+        "wonguk_format": "four-pillars",
+        "display": {
+          "bar-height": "open",
+          "month-rank": "group",
+          "flow": "score",
+          "concern-timing": "open",
+          "energy-to-fill": "one",
+          "excess-energy": "one"
+        },
+        "display_coefficient": "initial-effect"
+      },
+      "hero": {
+        "flow": {
+          "score": 68,
+          "reason": null,
+          "breakdown": {
+            "seun": {
+              "score": 15,
+              "side": {
+                "id": "saju:role-side/gi",
+                "label": "꺼리는 쪽"
+              }
+            },
+            "daeun": {
+              "score": 53.75,
+              "side": {
+                "id": "saju:role-side/hui",
+                "label": "반기는 쪽"
+              }
+            },
+            "month_average": {
+              "score": 59.9,
+              "side": {
+                "id": "saju:role-side/hui",
+                "label": "반기는 쪽"
+              }
+            }
+          },
+          "magnitude_determined": true
+        },
+        "good_month": {
+          "months": [
+            12
+          ],
+          "period_text": "12월",
+          "representative_month": {
+            "month": 12,
+            "tiebreaker": "no-tie"
+          }
+        },
+        "gemstone": {
+          "derived_from": "gyeoksin",
+          "sipsin": {
+            "id": "saju:sipsin/bigyeon",
+            "label": "비견"
+          },
+          "ilgan": {
+            "id": "ganji:cheongan/mu",
+            "label": "무"
+          },
+          "ohaeng": {
+            "id": "ganji:ohaeng/to",
+            "label": "토"
+          }
+        },
+        "concern_timing": {
+          "concern_category": "study",
+          "kind": "opening",
+          "label": "학업운이 열리는 때",
+          "months": [
+            2
+          ],
+          "period_text": "2월",
+          "representative_month": {
+            "month": 2,
+            "tiebreaker": "no-tie"
+          },
+          "overlap": null
+        },
+        "energy_to_fill": {
+          "kind": {
+            "id": "saju:report-fill-kind/absent",
+            "label": "비어 있는 기운"
+          },
+          "ohaeng": {
+            "id": "ganji:ohaeng/su",
+            "label": "수"
+          },
+          "count": 0,
+          "tiebreaker": "johu"
+        }
+      },
+      "cornerstone": {
+        "ohaeng": {
+          "id": "ganji:ohaeng/su",
+          "label": "수"
+        },
+        "derived_from": "fill",
+        "subtitle": "absent"
+      },
+      "last_year": {
+        "year": 2026,
+        "kind": {
+          "id": "saju:report-year-kind/hyung-side",
+          "label": "凶 쪽"
+        },
+        "month_bars": [
+          {
+            "month": 1,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/gi",
+                "label": "기"
+              },
+              "jiji": {
+                "id": "ganji:jiji/chuk",
+                "label": "축"
+              }
+            },
+            "bar_height": 15,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/jeon-hyung",
+              "label": "위아래 모두 꺼림"
+            },
+            "magnitude_determined": true
+          },
+          {
+            "month": 2,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/gyeong",
+                "label": "경"
+              },
+              "jiji": {
+                "id": "ganji:jiji/in",
+                "label": "인"
+              }
+            },
+            "bar_height": 81,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/jeon-gil",
+              "label": "위아래 모두 반김"
+            },
+            "magnitude_determined": true
+          },
+          {
+            "month": 3,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/sin",
+                "label": "신"
+              },
+              "jiji": {
+                "id": "ganji:jiji/myo",
+                "label": "묘"
+              }
+            },
+            "bar_height": 96,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/jeon-gil",
+              "label": "위아래 모두 반김"
+            },
+            "magnitude_determined": true
+          },
+          {
+            "month": 4,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/im",
+                "label": "임"
+              },
+              "jiji": {
+                "id": "ganji:jiji/jin",
+                "label": "진"
+              }
+            },
+            "bar_height": 58,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/chamban",
+              "label": "반기는 글자와 꺼리는 글자가 섞임"
+            },
+            "magnitude_determined": true
+          },
+          {
+            "month": 5,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/gye",
+                "label": "계"
+              },
+              "jiji": {
+                "id": "ganji:jiji/sa",
+                "label": "사"
+              }
+            },
+            "bar_height": 50,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/chamban",
+              "label": "반기는 글자와 꺼리는 글자가 섞임"
+            },
+            "magnitude_determined": true
+          },
+          {
+            "month": 6,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/gap",
+                "label": "갑"
+              },
+              "jiji": {
+                "id": "ganji:jiji/o",
+                "label": "오"
+              }
+            },
+            "bar_height": 46,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/chamban",
+              "label": "반기는 글자와 꺼리는 글자가 섞임"
+            },
+            "magnitude_determined": true
+          },
+          {
+            "month": 7,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/eul",
+                "label": "을"
+              },
+              "jiji": {
+                "id": "ganji:jiji/mi",
+                "label": "미"
+              }
+            },
+            "bar_height": 61,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/chamban",
+              "label": "반기는 글자와 꺼리는 글자가 섞임"
+            },
+            "magnitude_determined": true
+          },
+          {
+            "month": 8,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/byeong",
+                "label": "병"
+              },
+              "jiji": {
+                "id": "ganji:jiji/sin",
+                "label": "신"
+              }
+            },
+            "bar_height": 54,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/chamban",
+              "label": "반기는 글자와 꺼리는 글자가 섞임"
+            },
+            "magnitude_determined": true
+          },
+          {
+            "month": 9,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/jeong",
+                "label": "정"
+              },
+              "jiji": {
+                "id": "ganji:jiji/yu",
+                "label": "유"
+              }
+            },
+            "bar_height": 46,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/chamban",
+              "label": "반기는 글자와 꺼리는 글자가 섞임"
+            },
+            "magnitude_determined": true
+          },
+          {
+            "month": 10,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/mu",
+                "label": "무"
+              },
+              "jiji": {
+                "id": "ganji:jiji/sul",
+                "label": "술"
+              }
+            },
+            "bar_height": 15,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/jeon-hyung",
+              "label": "위아래 모두 꺼림"
+            },
+            "magnitude_determined": true
+          },
+          {
+            "month": 11,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/gi",
+                "label": "기"
+              },
+              "jiji": {
+                "id": "ganji:jiji/hae",
+                "label": "해"
+              }
+            },
+            "bar_height": 58,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/chamban",
+              "label": "반기는 글자와 꺼리는 글자가 섞임"
+            },
+            "magnitude_determined": true
+          },
+          {
+            "month": 12,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/gyeong",
+                "label": "경"
+              },
+              "jiji": {
+                "id": "ganji:jiji/ja",
+                "label": "자"
+              }
+            },
+            "bar_height": 89,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/jeon-gil",
+              "label": "위아래 모두 반김"
+            },
+            "magnitude_determined": true
+          }
+        ],
+        "low_month": {
+          "months": [
+            1,
+            10
+          ],
+          "period_text": "1월·10월",
+          "representative_month": {
+            "month": 10,
+            "tiebreaker": "earlier-month"
+          }
+        },
+        "heavy_period": {
+          "months": [
+            9,
+            10
+          ],
+          "period_text": "9–10월",
+          "source": "time-window",
+          "same_period_text": null
+        },
+        "respite_period": {
+          "months": [
+            2,
+            3
+          ],
+          "period_text": "2–3월",
+          "source": "time-window"
+        },
+        "seun": {
+          "ganji": {
+            "cheongan": {
+              "id": "ganji:cheongan/byeong",
+              "label": "병"
+            },
+            "jiji": {
+              "id": "ganji:jiji/o",
+              "label": "오"
+            }
+          },
+          "cheongan": {
+            "ohaeng": {
+              "id": "ganji:ohaeng/hwa",
+              "label": "화"
+            },
+            "sipsin": {
+              "id": "saju:sipsin/pyeonin",
+              "label": "편인"
+            },
+            "sipsin_category": {
+              "id": "saju:sipsin-category/inseong",
+              "label": "인성"
+            },
+            "effect": "less-favorable"
+          },
+          "jiji": {
+            "bongi": {
+              "ohaeng": {
+                "id": "ganji:ohaeng/hwa",
+                "label": "화"
+              },
+              "sipsin": {
+                "id": "saju:sipsin/jeongin",
+                "label": "정인"
+              },
+              "sipsin_category": {
+                "id": "saju:sipsin-category/inseong",
+                "label": "인성"
+              },
+              "effect": "less-favorable"
+            }
+          }
+        }
+      },
+      "innate_self": {
+        "introduction": {
+          "sentence_form": "causal"
+        },
+        "dispositions": [
+          {
+            "sipsin": {
+              "id": "saju:sipsin/bigyeon",
+              "label": "비견"
+            },
+            "source_slot": "gyeoksin",
+            "line": "strength"
+          },
+          {
+            "sipsin": {
+              "id": "saju:sipsin/geopjae",
+              "label": "겁재"
+            },
+            "source_slot": "yeongan",
+            "line": "strength"
+          },
+          {
+            "sipsin": {
+              "id": "saju:sipsin/jeonggwan",
+              "label": "정관"
+            },
+            "source_slot": "sigan",
+            "line": "weakness"
+          }
+        ],
+        "core_energy": {
+          "id": "ganji:cheongan/mu",
+          "label": "무"
+        },
+        "others_view": {
+          "id": "saju:sipsin/bigyeon",
+          "label": "비견"
+        }
+      },
+      "this_year": {
+        "year": 2027,
+        "kind": {
+          "id": "saju:report-year-kind/hyung-side",
+          "label": "凶 쪽"
+        },
+        "month_bars": [
+          {
+            "month": 1,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/sin",
+                "label": "신"
+              },
+              "jiji": {
+                "id": "ganji:jiji/chuk",
+                "label": "축"
+              }
+            },
+            "bar_height": 54,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/chamban",
+              "label": "반기는 글자와 꺼리는 글자가 섞임"
+            },
+            "magnitude_determined": true,
+            "highlighted": false
+          },
+          {
+            "month": 2,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/im",
+                "label": "임"
+              },
+              "jiji": {
+                "id": "ganji:jiji/in",
+                "label": "인"
+              }
+            },
+            "bar_height": 93,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/jeon-gil",
+              "label": "위아래 모두 반김"
+            },
+            "magnitude_determined": true,
+            "highlighted": false
+          },
+          {
+            "month": 3,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/gye",
+                "label": "계"
+              },
+              "jiji": {
+                "id": "ganji:jiji/myo",
+                "label": "묘"
+              }
+            },
+            "bar_height": 89,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/jeon-gil",
+              "label": "위아래 모두 반김"
+            },
+            "magnitude_determined": true,
+            "highlighted": false
+          },
+          {
+            "month": 4,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/gap",
+                "label": "갑"
+              },
+              "jiji": {
+                "id": "ganji:jiji/jin",
+                "label": "진"
+              }
+            },
+            "bar_height": 46,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/chamban",
+              "label": "반기는 글자와 꺼리는 글자가 섞임"
+            },
+            "magnitude_determined": true,
+            "highlighted": false
+          },
+          {
+            "month": 5,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/eul",
+                "label": "을"
+              },
+              "jiji": {
+                "id": "ganji:jiji/sa",
+                "label": "사"
+              }
+            },
+            "bar_height": 61,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/chamban",
+              "label": "반기는 글자와 꺼리는 글자가 섞임"
+            },
+            "magnitude_determined": true,
+            "highlighted": false
+          },
+          {
+            "month": 6,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/byeong",
+                "label": "병"
+              },
+              "jiji": {
+                "id": "ganji:jiji/o",
+                "label": "오"
+              }
+            },
+            "bar_height": 19,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/jeon-hyung",
+              "label": "위아래 모두 꺼림"
+            },
+            "magnitude_determined": true,
+            "highlighted": false
+          },
+          {
+            "month": 7,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/jeong",
+                "label": "정"
+              },
+              "jiji": {
+                "id": "ganji:jiji/mi",
+                "label": "미"
+              }
+            },
+            "bar_height": 15,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/jeon-hyung",
+              "label": "위아래 모두 꺼림"
+            },
+            "magnitude_determined": true,
+            "highlighted": false
+          },
+          {
+            "month": 8,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/mu",
+                "label": "무"
+              },
+              "jiji": {
+                "id": "ganji:jiji/sin",
+                "label": "신"
+              }
+            },
+            "bar_height": 50,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/chamban",
+              "label": "반기는 글자와 꺼리는 글자가 섞임"
+            },
+            "magnitude_determined": true,
+            "highlighted": false
+          },
+          {
+            "month": 9,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/gi",
+                "label": "기"
+              },
+              "jiji": {
+                "id": "ganji:jiji/yu",
+                "label": "유"
+              }
+            },
+            "bar_height": 50,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/chamban",
+              "label": "반기는 글자와 꺼리는 글자가 섞임"
+            },
+            "magnitude_determined": true,
+            "highlighted": false
+          },
+          {
+            "month": 10,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/gyeong",
+                "label": "경"
+              },
+              "jiji": {
+                "id": "ganji:jiji/sul",
+                "label": "술"
+              }
+            },
+            "bar_height": 46,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/chamban",
+              "label": "반기는 글자와 꺼리는 글자가 섞임"
+            },
+            "magnitude_determined": true,
+            "highlighted": false
+          },
+          {
+            "month": 11,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/sin",
+                "label": "신"
+              },
+              "jiji": {
+                "id": "ganji:jiji/hae",
+                "label": "해"
+              }
+            },
+            "bar_height": 96,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/jeon-gil",
+              "label": "위아래 모두 반김"
+            },
+            "magnitude_determined": true,
+            "highlighted": false
+          },
+          {
+            "month": 12,
+            "ganji": {
+              "cheongan": {
+                "id": "ganji:cheongan/im",
+                "label": "임"
+              },
+              "jiji": {
+                "id": "ganji:jiji/ja",
+                "label": "자"
+              }
+            },
+            "bar_height": 100,
+            "pillar_effect": {
+              "id": "saju:pillar-effect/jeon-gil",
+              "label": "위아래 모두 반김"
+            },
+            "magnitude_determined": true,
+            "highlighted": true
+          }
+        ],
+        "low_month": {
+          "months": [
+            7
+          ],
+          "period_text": "7월",
+          "representative_month": {
+            "month": 7,
+            "tiebreaker": "no-tie"
+          }
+        },
+        "halves": [
+          {
+            "half": "sang",
+            "average": 60.3,
+            "kind": {
+              "id": "saju:report-half-kind/opening-and-active",
+              "label": "열리고 움직여요"
+            }
+          },
+          {
+            "half": "ha",
+            "average": 59.5,
+            "kind": {
+              "id": "saju:report-half-kind/balanced-flow",
+              "label": "고르게 흘러요"
+            }
+          }
+        ],
+        "seun": {
+          "ganji": {
+            "cheongan": {
+              "id": "ganji:cheongan/jeong",
+              "label": "정"
+            },
+            "jiji": {
+              "id": "ganji:jiji/mi",
+              "label": "미"
+            }
+          },
+          "cheongan": {
+            "ohaeng": {
+              "id": "ganji:ohaeng/hwa",
+              "label": "화"
+            },
+            "sipsin": {
+              "id": "saju:sipsin/jeongin",
+              "label": "정인"
+            },
+            "sipsin_category": {
+              "id": "saju:sipsin-category/inseong",
+              "label": "인성"
+            },
+            "effect": "less-favorable"
+          },
+          "jiji": {
+            "bongi": {
+              "ohaeng": {
+                "id": "ganji:ohaeng/to",
+                "label": "토"
+              },
+              "sipsin": {
+                "id": "saju:sipsin/geopjae",
+                "label": "겁재"
+              },
+              "sipsin_category": {
+                "id": "saju:sipsin-category/bigeop",
+                "label": "비겁"
+              },
+              "effect": "less-favorable"
+            }
+          }
+        }
+      },
+      "concern_category": {
+        "id": "study",
+        "evidence_tier": "서비스",
+        "kind": "opening",
+        "timings": [
+          {
+            "kind": "opening",
+            "source": "star",
+            "label": "학업운이 열리는 때",
+            "months": [
+              2
+            ],
+            "period_text": "2월",
+            "representative_month": {
+              "month": 2,
+              "tiebreaker": "no-tie"
+            },
+            "ohaeng": {
+              "id": "ganji:ohaeng/mok",
+              "label": "목"
+            },
+            "sipsin_category": {
+              "id": "saju:sipsin-category/gwanseong",
+              "label": "관성"
+            },
+            "overlap": null
+          }
+        ],
+        "periods": [
+          {
+            "quarter": 1,
+            "months": [
+              1,
+              2,
+              3
+            ],
+            "period_text": "1–3월",
+            "label": {
+              "id": "saju:report-period-kind/opening",
+              "label": "열리는 시기"
+            },
+            "highlighted": true,
+            "average": 78.7
+          },
+          {
+            "quarter": 2,
+            "months": [
+              4,
+              5,
+              6
+            ],
+            "period_text": "4–6월",
+            "label": {
+              "id": "saju:report-period-kind/cautious",
+              "label": "신중한 시기"
+            },
+            "highlighted": false,
+            "average": 42
+          },
+          {
+            "quarter": 3,
+            "months": [
+              7,
+              8,
+              9
+            ],
+            "period_text": "7–9월",
+            "label": {
+              "id": "saju:report-period-kind/cautious",
+              "label": "신중한 시기"
+            },
+            "highlighted": false,
+            "average": 38.3
+          },
+          {
+            "quarter": 4,
+            "months": [
+              10,
+              11,
+              12
+            ],
+            "period_text": "10–12월",
+            "label": {
+              "id": "saju:report-period-kind/light",
+              "label": "가벼운 시기"
+            },
+            "highlighted": false,
+            "average": 80.7
+          }
+        ],
+        "introduction": {
+          "sentence_form": "opening",
+          "year_kind": {
+            "id": "saju:report-year-kind/hyung-side",
+            "label": "凶 쪽"
+          }
+        },
+        "energy": null
+      },
+      "lacking_energy": {
+        "character_count": 8,
+        "distribution": [
+          {
+            "ohaeng": {
+              "id": "ganji:ohaeng/mok",
+              "label": "목"
+            },
+            "count": 3
+          },
+          {
+            "ohaeng": {
+              "id": "ganji:ohaeng/hwa",
+              "label": "화"
+            },
+            "count": 1
+          },
+          {
+            "ohaeng": {
+              "id": "ganji:ohaeng/to",
+              "label": "토"
+            },
+            "count": 4
+          },
+          {
+            "ohaeng": {
+              "id": "ganji:ohaeng/geum",
+              "label": "금"
+            },
+            "count": 0
+          },
+          {
+            "ohaeng": {
+              "id": "ganji:ohaeng/su",
+              "label": "수"
+            },
+            "count": 0
+          }
+        ],
+        "favorable_ohaeng": [
+          {
+            "id": "ganji:ohaeng/mok",
+            "label": "목"
+          },
+          {
+            "id": "ganji:ohaeng/geum",
+            "label": "금"
+          },
+          {
+            "id": "ganji:ohaeng/su",
+            "label": "수"
+          }
+        ],
+        "less_favorable_ohaeng": [
+          {
+            "id": "ganji:ohaeng/hwa",
+            "label": "화"
+          },
+          {
+            "id": "ganji:ohaeng/to",
+            "label": "토"
+          }
+        ],
+        "side_perspective": {
+          "id": "saju:method/eokbu",
+          "label": "억부"
+        },
+        "introduction": {
+          "sentence_form": {
+            "id": "saju:report-fill-kind/absent",
+            "label": "비어 있는 기운"
+          },
+          "ohaeng": {
+            "id": "ganji:ohaeng/su",
+            "label": "수"
+          },
+          "absent_form": "none-at-all"
+        }
+      },
+      "sentences": [
+        {
+          "field": "innate_self.introduction",
+          "key": "innate_self.introduction.mu.causal",
+          "selected_by": {
+            "ilgan": "mu",
+            "introduction-form": "causal"
+          },
+          "text": "{form_of_address}은 묵직한 흙 기운을 타고나서 더 그랬을 거예요"
+        },
+        {
+          "field": "innate_self.closing",
+          "key": "innate_self.closing.causal",
+          "selected_by": {
+            "introduction-form": "causal"
+          },
+          "text": "그래서 2026년이 유독 버거웠을 거예요"
+        },
+        {
+          "field": "innate_self.dispositions.label",
+          "key": "innate_self.dispositions.label.bigyeon",
+          "selected_by": {
+            "sipsin": "bigyeon"
+          },
+          "text": "독립심"
+        },
+        {
+          "field": "innate_self.dispositions.strength",
+          "key": "innate_self.dispositions.strength.bigyeon",
+          "selected_by": {
+            "sipsin": "bigyeon"
+          },
+          "text": "남에게 기대지 않고 맡은 일은 끝까지 스스로 해결해요"
+        },
+        {
+          "field": "innate_self.dispositions.label",
+          "key": "innate_self.dispositions.label.geopjae",
+          "selected_by": {
+            "sipsin": "geopjae"
+          },
+          "text": "승부욕"
+        },
+        {
+          "field": "innate_self.dispositions.strength",
+          "key": "innate_self.dispositions.strength.geopjae",
+          "selected_by": {
+            "sipsin": "geopjae"
+          },
+          "text": "경쟁 상대가 생기면 속도를 올려 앞질러 가요"
+        },
+        {
+          "field": "innate_self.dispositions.label",
+          "key": "innate_self.dispositions.label.jeonggwan",
+          "selected_by": {
+            "sipsin": "jeonggwan"
+          },
+          "text": "책임감"
+        },
+        {
+          "field": "innate_self.dispositions.weakness",
+          "key": "innate_self.dispositions.weakness.jeonggwan",
+          "selected_by": {
+            "sipsin": "jeonggwan"
+          },
+          "text": "주위 시선을 의식하다 하고 싶은 말을 삼키는 편이에요"
+        },
+        {
+          "field": "innate_self.core_energy.name",
+          "key": "innate_self.core_energy.name.mu",
+          "selected_by": {
+            "ilgan": "mu"
+          },
+          "text": "듬직한 큰 산, 무토"
+        },
+        {
+          "field": "innate_self.core_energy.description",
+          "key": "innate_self.core_energy.description.mu.one",
+          "selected_by": {
+            "ilgan": "mu",
+            "ordinal": "one"
+          },
+          "text": "한번 세운 기준은 좀처럼 바꾸지 않는 편이에요"
+        },
+        {
+          "field": "innate_self.core_energy.description",
+          "key": "innate_self.core_energy.description.mu.two",
+          "selected_by": {
+            "ilgan": "mu",
+            "ordinal": "two"
+          },
+          "text": "주변에서 아무리 재촉해도 직접 확인한 뒤에 답장해요"
+        },
+        {
+          "field": "innate_self.chip.strong",
+          "key": "innate_self.chip.strong.bigyeon.one",
+          "selected_by": {
+            "sipsin": "bigyeon",
+            "ordinal": "one"
+          },
+          "text": "확고한 소신"
+        },
+        {
+          "field": "innate_self.chip.strong",
+          "key": "innate_self.chip.strong.geopjae.one",
+          "selected_by": {
+            "sipsin": "geopjae",
+            "ordinal": "one"
+          },
+          "text": "과감한 추진력"
+        },
+        {
+          "field": "innate_self.chip.strong",
+          "key": "innate_self.chip.strong.bigyeon.two",
+          "selected_by": {
+            "sipsin": "bigyeon",
+            "ordinal": "two"
+          },
+          "text": "서로 존중하는 팀워크"
+        },
+        {
+          "field": "innate_self.chip.weak",
+          "key": "innate_self.chip.weak.jeonggwan.one",
+          "selected_by": {
+            "sipsin": "jeonggwan",
+            "ordinal": "one"
+          },
+          "text": "틀에 박힌 방식"
+        },
+        {
+          "field": "innate_self.chip.weak",
+          "key": "innate_self.chip.weak.jeonggwan.two",
+          "selected_by": {
+            "sipsin": "jeonggwan",
+            "ordinal": "two"
+          },
+          "text": "실수할까 봐 걱정"
+        },
+        {
+          "field": "innate_self.chip.weak",
+          "key": "innate_self.chip.weak.jeonggwan.three",
+          "selected_by": {
+            "sipsin": "jeonggwan",
+            "ordinal": "three"
+          },
+          "text": "지나친 자책"
+        },
+        {
+          "field": "innate_self.others_view",
+          "key": "innate_self.others_view.bigyeon",
+          "selected_by": {
+            "sipsin": "bigyeon"
+          },
+          "text": "잘 안 풀려도 핑계 대지 않는 사람"
+        },
+        {
+          "field": "last_year.introduction",
+          "key": "last_year.introduction.hyung-side",
+          "selected_by": {
+            "year-kind": "hyung-side"
+          },
+          "text": "2026년, 많이 버거웠죠"
+        },
+        {
+          "field": "last_year.text",
+          "key": "last_year.text.pyeonin.less-favorable",
+          "selected_by": {
+            "sipsin": "pyeonin",
+            "effect": "less-favorable"
+          },
+          "text": "결정을 앞두고 같은 걱정을 몇 번씩 되풀이했어요"
+        },
+        {
+          "field": "last_year.low_month.headline",
+          "key": "last_year.low_month.headline.bigeop.less-favorable",
+          "selected_by": {
+            "sipsin-category": "bigeop",
+            "effect": "less-favorable"
+          },
+          "text": "바쁜 1월·10월엔 남에게 못 맡기고 혼자 떠안기 쉬웠을 거예요"
+        },
+        {
+          "field": "last_year.incoming_energy.modifier",
+          "key": "last_year.incoming_energy.modifier.pyeonin",
+          "selected_by": {
+            "sipsin": "pyeonin"
+          },
+          "text": "깊이 파고들게 하는"
+        },
+        {
+          "field": "last_year.incoming_energy.description",
+          "key": "last_year.incoming_energy.description.pyeonin.less-favorable",
+          "selected_by": {
+            "sipsin": "pyeonin",
+            "effect": "less-favorable"
+          },
+          "text": "의심이 자꾸 생겨 주변의 제안을 선뜻 받아들이지 못했죠"
+        },
+        {
+          "field": "last_year.heavy_period.label",
+          "key": "last_year.heavy_period.label.other",
+          "selected_by": {
+            "kind": "other"
+          },
+          "text": "가장 무거웠던 시기"
+        },
+        {
+          "field": "last_year.respite_period.label",
+          "key": "last_year.respite_period.label.other",
+          "selected_by": {
+            "kind": "other"
+          },
+          "text": "그나마 숨 쉰 시기"
+        },
+        {
+          "field": "hero.headline",
+          "key": "hero.headline.inseong.hyung-side",
+          "selected_by": {
+            "sipsin-category": "inseong",
+            "year-kind": "hyung-side"
+          },
+          "text": "확신이 서지 않아 중요한 결정을 자꾸 미루기 쉬워요"
+        },
+        {
+          "field": "hero.flow.label",
+          "key": "hero.flow.label",
+          "selected_by": {},
+          "text": "2027년 흐름 점수"
+        },
+        {
+          "field": "hero.gemstone.modifier.sipsin",
+          "key": "hero.gemstone.modifier.sipsin.bigyeon",
+          "selected_by": {
+            "sipsin": "bigyeon"
+          },
+          "text": "스스로 길을 여는"
+        },
+        {
+          "field": "hero.gemstone.stone",
+          "key": "hero.gemstone.stone.to",
+          "selected_by": {
+            "ohaeng": "to"
+          },
+          "text": "흙의 돌"
+        },
+        {
+          "field": "this_year.throughline",
+          "key": "this_year.throughline.inseong.hyung-side",
+          "selected_by": {
+            "sipsin-category": "inseong",
+            "year-kind": "hyung-side"
+          },
+          "text": "복잡한 생각 정리하기"
+        },
+        {
+          "field": "this_year.headline",
+          "key": "this_year.headline.high-low",
+          "selected_by": {
+            "kind": "high-low"
+          },
+          "text": "12월에 가장 높이 오르고 7월엔 잠시 쉬어 가요"
+        },
+        {
+          "field": "this_year.incoming_energy.modifier",
+          "key": "this_year.incoming_energy.modifier.jeongin",
+          "selected_by": {
+            "sipsin": "jeongin"
+          },
+          "text": "너그럽게 받아들이게 하는"
+        },
+        {
+          "field": "this_year.incoming_energy.description",
+          "key": "this_year.incoming_energy.description.jeongin.less-favorable",
+          "selected_by": {
+            "sipsin": "jeongin",
+            "effect": "less-favorable"
+          },
+          "text": "직접 결정하지 못하고 남에게 기대기 쉬워요"
+        },
+        {
+          "field": "this_year.halves.text",
+          "key": "this_year.halves.text.sang.opening-and-active.study",
+          "selected_by": {
+            "halves": "sang",
+            "half-kind": "opening-and-active",
+            "concern-category": "study"
+          },
+          "text": "막막하던 과목이나 새 개념도 금방 이해하기 쉬워요"
+        },
+        {
+          "field": "this_year.halves.text",
+          "key": "this_year.halves.text.ha.balanced-flow.study",
+          "selected_by": {
+            "halves": "ha",
+            "half-kind": "balanced-flow",
+            "concern-category": "study"
+          },
+          "text": "이미 배운 단원을 기출문제로 다시 확인하기 편해요"
+        },
+        {
+          "field": "this_year.changes.flow",
+          "key": "this_year.changes.flow.hyung-side.hyung-side",
+          "selected_by": {
+            "last-year-kind": "hyung-side",
+            "year-kind": "hyung-side"
+          },
+          "text": "막혀 있던 → 여전히 더딘"
+        },
+        {
+          "field": "this_year.changes.energy",
+          "key": "this_year.changes.energy.last-year.pyeonin",
+          "selected_by": {
+            "tense": "last-year",
+            "sipsin": "pyeonin"
+          },
+          "text": "자기 감으로 판단하던"
+        },
+        {
+          "field": "this_year.changes.energy",
+          "key": "this_year.changes.energy.this-year.jeongin",
+          "selected_by": {
+            "tense": "this-year",
+            "sipsin": "jeongin"
+          },
+          "text": "자료를 정리해 활용하는"
+        },
+        {
+          "field": "this_year.changes.timing",
+          "key": "this_year.changes.timing.different",
+          "selected_by": {
+            "kind": "different"
+          },
+          "text": "일이 가장 활발한 달이 3월에서 12월로 바뀌어요"
+        },
+        {
+          "field": "lacking_energy.introduction",
+          "key": "lacking_energy.introduction.su.none-at-all",
+          "selected_by": {
+            "ohaeng": "su",
+            "kind": "none-at-all"
+          },
+          "text": "{form_of_address}에겐 물이 하나도 없어요"
+        },
+        {
+          "field": "lacking_energy.text",
+          "key": "lacking_energy.text.su",
+          "selected_by": {
+            "ohaeng": "su"
+          },
+          "text": "물은 막힌 일을 다른 방식으로 풀어 가는 기운이에요"
+        },
+        {
+          "field": "lacking_energy.practice",
+          "key": "lacking_energy.practice",
+          "selected_by": {},
+          "text": "모자란 기운은 아래의 작은 행동으로 조금씩 채워 나가요"
+        },
+        {
+          "field": "lacking_energy.prone_to",
+          "key": "lacking_energy.prone_to.jaeseong.one",
+          "selected_by": {
+            "sipsin-category": "jaeseong",
+            "ordinal": "one"
+          },
+          "text": "돈이 어디로 나갔는지 뒤늦게 알아차리기 쉬워요"
+        },
+        {
+          "field": "lacking_energy.prone_to",
+          "key": "lacking_energy.prone_to.jaeseong.two",
+          "selected_by": {
+            "sipsin-category": "jaeseong",
+            "ordinal": "two"
+          },
+          "text": "들인 노력만큼 대가를 챙기지 못하고 넘기기 쉬워요"
+        },
+        {
+          "field": "lacking_energy.prone_to",
+          "key": "lacking_energy.prone_to.jaeseong.three",
+          "selected_by": {
+            "sipsin-category": "jaeseong",
+            "ordinal": "three"
+          },
+          "text": "현실적인 계산보다 의욕이 앞서 일을 벌이기 쉬워요"
+        },
+        {
+          "field": "lacking_energy.how_to_fill.color",
+          "key": "lacking_energy.how_to_fill.color.su",
+          "selected_by": {
+            "ohaeng": "su"
+          },
+          "text": "검은색, 남색"
+        },
+        {
+          "field": "lacking_energy.how_to_fill.time",
+          "key": "lacking_energy.how_to_fill.time.su",
+          "selected_by": {
+            "ohaeng": "su"
+          },
+          "text": "밤 9시 30분부터 11시 30분까지"
+        },
+        {
+          "field": "lacking_energy.how_to_fill.concern_action",
+          "key": "lacking_energy.how_to_fill.concern_action.study.su",
+          "selected_by": {
+            "concern-category": "study",
+            "ohaeng": "su"
+          },
+          "text": "밤 11시에 오늘 공부한 목차 훑어보기"
+        },
+        {
+          "field": "concern.study.introduction",
+          "key": "concern.study.introduction.opening.gwanseong.hyung-side",
+          "selected_by": {
+            "star-kind": "opening",
+            "star-category": "gwanseong",
+            "year-kind": "hyung-side"
+          },
+          "text": "일상이 빠듯해도 공부 순서를 정해 두면 막힘없이 이어 가기 쉬워요"
+        },
+        {
+          "field": "concern.study.metaphor",
+          "key": "concern.study.metaphor.to.gwanseong",
+          "selected_by": {
+            "ohaeng": "to",
+            "star-category": "gwanseong"
+          },
+          "text": "밭을 구역별로 나누듯 시험 날짜에 맞춰 진도를 나누기 수월해요"
+        },
+        {
+          "field": "concern.study.periods.headline",
+          "key": "concern.study.periods.headline.opening.highlighted",
+          "selected_by": {
+            "periods": "opening",
+            "highlighted": "highlighted"
+          },
+          "text": "기출 문제나 모의고사를 실전처럼 풀어 보기 수월한 때예요"
+        },
+        {
+          "field": "concern.study.periods.headline",
+          "key": "concern.study.periods.headline.cautious.general",
+          "selected_by": {
+            "periods": "cautious",
+            "highlighted": "general"
+          },
+          "text": "한꺼번에 여러 과목을 보면 내용이 뒤섞이기 쉬워요"
+        },
+        {
+          "field": "concern.study.periods.headline",
+          "key": "concern.study.periods.headline.light.general",
+          "selected_by": {
+            "periods": "light",
+            "highlighted": "general"
+          },
+          "text": "밀린 과제나 필기를 여유 있게 정리하기 편해요"
+        },
+        {
+          "field": "concern.study.good_for",
+          "key": "concern.study.good_for.bigyeon.one",
+          "selected_by": {
+            "sipsin": "bigyeon",
+            "ordinal": "one"
+          },
+          "text": "자기 기준에 맞춰 진도표 짜기"
+        },
+        {
+          "field": "concern.study.good_for",
+          "key": "concern.study.good_for.geopjae.one",
+          "selected_by": {
+            "sipsin": "geopjae",
+            "ordinal": "one"
+          },
+          "text": "고난도 문제에 바로 도전하는 연습"
+        },
+        {
+          "field": "concern.study.good_for",
+          "key": "concern.study.good_for.jeonggwan.one",
+          "selected_by": {
+            "sipsin": "jeonggwan",
+            "ordinal": "one"
+          },
+          "text": "매일 같은 시각에 책상 앞에 앉기"
+        },
+        {
+          "field": "concern.study.careful_with.weakness",
+          "key": "concern.study.careful_with.weakness.jeonggwan.one",
+          "selected_by": {
+            "sipsin": "jeonggwan",
+            "ordinal": "one"
+          },
+          "text": "유형이 바뀌어도 예전 방식만 고집하기"
+        },
+        {
+          "field": "concern.study.careful_with.weakness",
+          "key": "concern.study.careful_with.weakness.jeonggwan.two",
+          "selected_by": {
+            "sipsin": "jeonggwan",
+            "ordinal": "two"
+          },
+          "text": "답이 틀릴까 봐 아는 것도 말 못 하기"
+        },
+        {
+          "field": "concern.study.careful_with.low_month",
+          "key": "concern.study.careful_with.low_month",
+          "selected_by": {},
+          "text": "7월에 공부 방향 급하게 바꾸기"
+        },
+        {
+          "field": "wish.outcome",
+          "key": "wish.outcome.study.opening",
+          "selected_by": {
+            "concern-category": "study",
+            "star-kind": "opening"
+          },
+          "text": "원하는 시험 점수 받기"
+        },
+        {
+          "field": "wish.action",
+          "key": "wish.action.study.opening",
+          "selected_by": {
+            "concern-category": "study",
+            "star-kind": "opening"
+          },
+          "text": "2월에 기출 풀기"
+        },
+        {
+          "field": "wish.disposition",
+          "key": "wish.disposition.study.jeonggwan",
+          "selected_by": {
+            "concern-category": "study",
+            "sipsin": "jeonggwan"
+          },
+          "text": "수업 중 궁금한 것 바로 질문하기"
+        },
+        {
+          "field": "evidence.concern.evidence_tier",
+          "key": "evidence.concern.evidence_tier.study",
+          "selected_by": {
+            "concern-category": "study"
+          },
+          "text": "이 앱의 기준으로 공부와 시험의 기운을 봐요. 둘 중 하나라도 좋게 작용하는 달을 골랐어요."
+        },
+        {
+          "field": "evidence.bars",
+          "key": "evidence.bars",
+          "selected_by": {},
+          "text": "막대 높이는 그달 두 글자가 {form_of_address}에게 어떻게 작용하는지 보여 줘요. 50이 기준이고 높으면 좋게 작용하고 낮으면 덜 좋게 작용해요."
+        },
+        {
+          "field": "evidence.flow_score",
+          "key": "evidence.flow_score",
+          "selected_by": {},
+          "text": "그해 두 글자 점수를 두 배로 치고 십 년 흐름과 달 평균을 합쳐요. 합친 값을 50에서 100 사이로 나타냈어요."
+        },
+        {
+          "field": "evidence.energy_to_fill",
+          "key": "evidence.energy_to_fill",
+          "selected_by": {},
+          "text": "{form_of_address}에게 좋게 작용하는 기운 중 가장 적게 타고난 기운이에요. 개수가 같으면 태어난 계절에 맞춰 따뜻하거나 시원한 기운을 골라요."
+        },
+        {
+          "field": "innate_self.core_energy.metaphor",
+          "key": "innate_self.core_energy.metaphor.mu.one",
+          "selected_by": {
+            "ilgan": "mu",
+            "ordinal": "one"
+          },
+          "text": "바위와 나무를 품고 우뚝 솟은 산이에요"
+        },
+        {
+          "field": "innate_self.core_energy.metaphor",
+          "key": "innate_self.core_energy.metaphor.mu.two",
+          "selected_by": {
+            "ilgan": "mu",
+            "ordinal": "two"
+          },
+          "text": "거센 태풍이 지나가도 꿈쩍하지 않아요"
+        },
+        {
+          "field": "innate_self.others_view_note",
+          "key": "innate_self.others_view_note.bigyeon",
+          "selected_by": {
+            "sipsin": "bigyeon"
+          },
+          "text": "그래서 {form_of_address}이 속으로 자기 탓을 얼마나 하는지, 주변은 잘 몰라요"
+        },
+        {
+          "field": "last_year.incoming_energy.headline",
+          "key": "last_year.incoming_energy.headline.inseong.less-favorable",
+          "selected_by": {
+            "sipsin-category": "inseong",
+            "effect": "less-favorable"
+          },
+          "text": "생각이 많아지는 기운이 들어온 해예요"
+        },
+        {
+          "field": "last_year.incoming_energy.name",
+          "key": "last_year.incoming_energy.name.pyeonin",
+          "selected_by": {
+            "sipsin": "pyeonin"
+          },
+          "text": "깊이 파고들게 하는 불의 기운"
+        },
+        {
+          "field": "this_year.incoming_energy.name",
+          "key": "this_year.incoming_energy.name.jeongin",
+          "selected_by": {
+            "sipsin": "jeongin"
+          },
+          "text": "너그럽게 받아들이게 하는 불의 기운"
+        },
+        {
+          "field": "this_year.incoming_energy.interaction",
+          "key": "this_year.incoming_energy.interaction.to.inseong.less-favorable",
+          "selected_by": {
+            "ohaeng": "to",
+            "sipsin-category": "inseong",
+            "effect": "less-favorable"
+          },
+          "text": "지나치게 조심스러워져 새로운 선택 앞에서 발이 묶여요"
+        },
+        {
+          "field": "this_year.changes.mind",
+          "key": "this_year.changes.mind.last-year.pyeonin.less-favorable",
+          "selected_by": {
+            "tense": "last-year",
+            "sipsin": "pyeonin",
+            "effect": "less-favorable"
+          },
+          "text": "결정을 미루던"
+        },
+        {
+          "field": "this_year.changes.people",
+          "key": "this_year.changes.people.last-year.jeongin.less-favorable",
+          "selected_by": {
+            "tense": "last-year",
+            "sipsin": "jeongin",
+            "effect": "less-favorable"
+          },
+          "text": "동료에게 기대던"
+        },
+        {
+          "field": "this_year.changes.mind",
+          "key": "this_year.changes.mind.this-year.jeongin.less-favorable",
+          "selected_by": {
+            "tense": "this-year",
+            "sipsin": "jeongin",
+            "effect": "less-favorable"
+          },
+          "text": "생각만 길어지는"
+        },
+        {
+          "field": "this_year.changes.people",
+          "key": "this_year.changes.people.this-year.geopjae.less-favorable",
+          "selected_by": {
+            "tense": "this-year",
+            "sipsin": "geopjae",
+            "effect": "less-favorable"
+          },
+          "text": "동료를 질투하는"
+        },
+        {
+          "field": "cornerstone.name",
+          "key": "cornerstone.name.su",
+          "selected_by": {
+            "ohaeng": "su"
+          },
+          "text": "샘물의 기운"
+        },
+        {
+          "field": "cornerstone.subtitle",
+          "key": "cornerstone.subtitle.absent",
+          "selected_by": {
+            "kind": "absent"
+          },
+          "text": "비어 있는 기운을 담았어요"
+        }
+      ],
+      "recommended_wishes": [
+        {
+          "display_order": 1,
+          "field": "wish.outcome",
+          "key": "wish.outcome.study.opening",
+          "source": "saju"
+        },
+        {
+          "display_order": 2,
+          "field": "wish.action",
+          "key": "wish.action.study.opening",
+          "source": "saju"
+        },
+        {
+          "display_order": 3,
+          "field": "wish.disposition",
+          "key": "wish.disposition.study.jeonggwan",
+          "source": "saju"
+        }
+      ],
+      "evidence": [
+        {
+          "field": "concern_category",
+          "sentence_keys": [
+            "evidence.concern.evidence_tier.study"
+          ]
+        },
+        {
+          "field": "last_year.month_bars",
+          "sentence_keys": [
+            "evidence.bars"
+          ]
+        },
+        {
+          "field": "this_year.month_bars",
+          "sentence_keys": [
+            "evidence.bars"
+          ]
+        },
+        {
+          "field": "hero.flow",
+          "sentence_keys": [
+            "evidence.flow_score"
+          ]
+        },
+        {
+          "field": "hero.energy_to_fill",
+          "sentence_keys": [
+            "evidence.energy_to_fill"
+          ]
+        }
+      ],
+      "notices": [],
+      "jeolip_questions": [],
+      "on_hold": []
+    },
+    "per_subject": [],
+    "trace": null,
+    "aggregate": null,
+    "content_plan": null,
+    "warnings": [
+      {
+        "code": "knowledge_base.development_channel",
+        "detail": "검수 전(proposed) 지식이 포함된 개발용 스냅샷입니다"
+      }
+    ],
+    "metadata": {
+      "api": "v1",
+      "engine": "0.1.0",
+      "knowledge_base_version": "development-2bba41a6213f",
+      "channel": "development",
+      "question": "saju.report@2.3.0",
+      "profile": "balanced-kr.v1",
+      "conventions_applied": {
+        "day_boundary": "day_changes_at_23",
+        "solar_time": "fixed_offset",
+        "daeun_rounding": "floor",
+        "tzdata": "2026c",
+        "terms": "tyme4ts 1.5.5"
+      }
+    }
+  }
+}
