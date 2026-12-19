@@ -39,19 +39,24 @@ class DailyFortunePrompt(private val prohibitedTermPolicyProvider: ProhibitedTer
     /** 지시문을 만든 금지어 목록과 그 글. 둘을 한 값으로 바꿔 끼워, 다른 목록의 글을 섞어 읽지 않는다 */
     private class SystemText(val policy: ProhibitedTermPolicy, val text: String)
 
-    /** 엔진 재료와 고민 분야. 재료의 글은 고치지 않고 그대로 싣는다 */
-    fun user(materials: List<EngineToday.Material>, concern: ConcernCategory): String = listOf(
-        section(MATERIALS_TITLE, materials.joinToString("\n") { material ->
-            listOfNotNull(
-                "- ${material.id}",
-                material.effect?.let { "effect: $it" },
-                material.plainMeaning?.let { "plain_meaning: $it" },
-                material.reasons.takeIf { it.isNotEmpty() }?.let { "reasons: ${it.joinToString(" / ")}" },
-                material.sentence?.let { "sentence: $it" },
-            ).joinToString(", ")
-        }),
-        section(CONCERN_TITLE, concern.label),
-    ).joinToString("\n\n")
+    /**
+     * 엔진 재료와 고민 분야. 재료의 글은 고치지 않고 그대로 싣는다.
+     *
+     * 재료는 쪽마다 절로 나눈다. 오늘 한 줄(id `headline`)은 effect와 써 둔 문장만 싣고, 나머지는 effect가 좋은 쪽,
+     * 조심할 쪽, 어느 쪽도 아님(neutral이거나 effect가 없음) 차례로 싣는다. 빈 절은 싣지 않고 고민 분야는 맨 끝이다.
+     * 조심할 쪽 재료를 좋은 쪽으로 거꾸로 쓰지 않게, 쪽을 줄마다 읽지 않아도 절 이름으로 보이게 한다.
+     */
+    fun user(materials: List<EngineToday.Material>, concern: ConcernCategory): String {
+        val (headlines, rest) = materials.partition { it.id == HEADLINE_ID }
+        val sections = listOf(
+            HEADLINE_TITLE to headlines.map(::headlineLine),
+            FAVORABLE_TITLE to rest.filter { it.effect == FAVORABLE }.map(::materialLine),
+            LESS_FAVORABLE_TITLE to rest.filter { it.effect == LESS_FAVORABLE }.map(::materialLine),
+            NEUTRAL_TITLE to rest.filter { it.effect != FAVORABLE && it.effect != LESS_FAVORABLE }.map(::materialLine),
+        ).filter { (_, lines) -> lines.isNotEmpty() }
+            .map { (title, lines) -> section(title, lines.joinToString("\n")) }
+        return (sections + section(CONCERN_TITLE, concern.label)).joinToString("\n\n")
+    }
 
     /**
      * 다시 물을 때 사용자 메시지 끝에 붙이는 블록. 떨어진 조각마다 까닭, 걸린 금지어, 센 글자 수와 허용 길이, 앞의 글을
@@ -75,7 +80,13 @@ class DailyFortunePrompt(private val prohibitedTermPolicyProvider: ProhibitedTer
         const val PURPOSE = "saju.daily.advice"
         const val RETRY_TITLE = "다시 쓸 조각"
 
-        private const val MATERIALS_TITLE = "엔진 재료"
+        private const val HEADLINE_ID = "headline"
+        private const val FAVORABLE = "favorable"
+        private const val LESS_FAVORABLE = "less-favorable"
+        private const val HEADLINE_TITLE = "오늘 한 줄"
+        private const val FAVORABLE_TITLE = "좋은 쪽 재료"
+        private const val LESS_FAVORABLE_TITLE = "조심할 쪽 재료"
+        private const val NEUTRAL_TITLE = "어느 쪽도 아닌 재료"
         private const val CONCERN_TITLE = "고민 분야"
         private const val PROHIBITED_TERMS_SLOT = "{{prohibited-terms}}"
         private const val PIECES_SLOT = "{{pieces}}"
@@ -120,6 +131,21 @@ class DailyFortunePrompt(private val prohibitedTermPolicyProvider: ProhibitedTer
 
         private fun section(title: String, body: String): String = "[$title]\n$body"
 
+        /** 오늘 한 줄은 쪽과 써 둔 문장만 싣는다 */
+        private fun headlineLine(material: EngineToday.Material): String = listOfNotNull(
+            "- ${material.id}",
+            material.effect?.let { "effect: $it" },
+            material.sentence?.let { "sentence: $it" },
+        ).joinToString(", ")
+
+        private fun materialLine(material: EngineToday.Material): String = listOfNotNull(
+            "- ${material.id}",
+            material.effect?.let { "effect: $it" },
+            material.plainMeaning?.let { "plain_meaning: $it" },
+            material.reasons.takeIf { it.isNotEmpty() }?.let { "reasons: ${it.joinToString(" / ")}" },
+            material.sentence?.let { "sentence: $it" },
+        ).joinToString(", ")
+
         private val SYSTEM = """
             # 오늘의 조언
 
@@ -127,8 +153,13 @@ class DailyFortunePrompt(private val prohibitedTermPolicyProvider: ProhibitedTer
 
             ## 엔진 재료 읽기
 
-            - 엔진 재료는 그날의 사실을 알려 주는 자료다. 재료는 주제(id)마다 effect, plain_meaning(쉬운 뜻), reasons(까닭), sentence(써 둔 문장)다.
+            - 엔진 재료는 그날의 사실을 알려 주는 자료다. 사용자 메시지는 재료를 [오늘 한 줄]·[좋은 쪽 재료]·[조심할 쪽 재료]·[어느 쪽도 아닌 재료] 절로 나눠 주고, 재료마다 주제(id), effect, plain_meaning(쉬운 뜻), reasons(까닭), sentence(써 둔 문장)를 싣는다.
             - 읽을 것은 effect 값(favorable은 좋은 쪽, less-favorable은 조심할 쪽, neutral은 어느 쪽도 아님)과 쉬운 뜻이 가리키는 성향뿐이다.
+            - 조심할 쪽 재료의 쉬운 뜻은 그 성향이 지나치거나 엇나가는 모습으로 읽는다. 조심할 쪽 재료로 「~하기 좋은 날」「~하기 좋아요」를 쓰지 않는다.
+            - 조언 제목과 본문 첫 문장은 [오늘 한 줄]과 같은 쪽으로 쓴다. 오늘 한 줄이 조심할 쪽이면 본문은 그 모습을 피하는 행동을 권한다.
+            - goodPoint는 좋은 쪽 재료(없으면 오늘 한 줄의 반대 모습)에서, cautionPoint는 조심할 쪽 재료(없으면 오늘 한 줄의 반대 모습)에서 쓴다. cautionPoint는 피할 모습을 그대로 쓰고 「~피하기」「~줄이기」처럼 할 일 꼴로 뒤집지 않는다.
+            - 재료의 쉬운 뜻에 든 장면이 고민 분야와 다르면 그 성향만 가져와 고민 분야의 장면으로 쓴다. 다른 분야의 장면(돈 고민이 아닌데 장바구니·할인 문구 같은 것)을 가져오지 않는다.
+            - [오늘 한 줄]의 문장을 본문에 그대로 옮기지 않는다. 같은 쪽의 뜻을 다른 말과 장면으로 쓴다.
             - 재료의 문장(plain_meaning, reasons, sentence)을 옮기지 않는다. 낱말만 바꿔 쓰지도 않는다. 그 사실이 고민 분야의 하루에서 어떤 장면이 되는지를 새 문장으로 쓴다.
             - 풀이 말을 쓰지 않는다. 글자, 작용, 기운, 오행 이름(목, 화, 토, 금, 수와 그 뜻으로 쓰는 나무, 불, 흙, 쇠, 물), 합, 생, 극을 풀이의 낱말로 쓰지 않는다. 물 한 잔, 나무 그늘처럼 일상의 물건으로는 쓸 수 있다.
             - 고민 분야의 일상 장면으로 쓴다. 때, 곳, 물건, 행동 가운데 하나를 넣는다.

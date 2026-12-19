@@ -75,9 +75,12 @@ class DailyFortunePromptTest {
     }
 
     @Test
-    fun `사용자 메시지는 재료와 고민 분야 이름만 싣는다`() {
+    fun `사용자 메시지는 재료를 오늘 한 줄, 좋은 쪽, 조심할 쪽, 어느 쪽도 아님 차례의 절로 나누고 고민 분야를 맨 끝에 싣는다`() {
         val materials = listOf(
-            EngineToday.Material("iljin.cheongan", "favorable", "새로 시작하는 일", listOf("까닭 하나", "까닭 둘"), null),
+            EngineToday.Material("iljin.cheongan", "less-favorable", "차분히 배우는 일", listOf("까닭 하나", "까닭 둘"), null),
+            EngineToday.Material("mission-energy", "neutral", "일상 행동으로 챙기는 일", emptyList(), null),
+            EngineToday.Material("iljin.jiji", "favorable", "끝까지 밀고 가는 일", listOf("까닭 셋"), null),
+            EngineToday.Material("headline", "less-favorable", "쉬운 뜻", listOf("까닭 넷"), "준비만 오래 하기 쉬운 날이에요"),
             EngineToday.Material("day-energy", null, null, emptyList(), "써 둔 문장"),
         )
 
@@ -85,8 +88,17 @@ class DailyFortunePromptTest {
 
         assertEquals(
             """
-            [엔진 재료]
-            - iljin.cheongan, effect: favorable, plain_meaning: 새로 시작하는 일, reasons: 까닭 하나 / 까닭 둘
+            [오늘 한 줄]
+            - headline, effect: less-favorable, sentence: 준비만 오래 하기 쉬운 날이에요
+
+            [좋은 쪽 재료]
+            - iljin.jiji, effect: favorable, plain_meaning: 끝까지 밀고 가는 일, reasons: 까닭 셋
+
+            [조심할 쪽 재료]
+            - iljin.cheongan, effect: less-favorable, plain_meaning: 차분히 배우는 일, reasons: 까닭 하나 / 까닭 둘
+
+            [어느 쪽도 아닌 재료]
+            - mission-energy, effect: neutral, plain_meaning: 일상 행동으로 챙기는 일
             - day-energy, sentence: 써 둔 문장
 
             [고민 분야]
@@ -94,6 +106,59 @@ class DailyFortunePromptTest {
             """.trimIndent(),
             user,
         )
+    }
+
+    @Test
+    fun `빈 절은 싣지 않고 오늘 한 줄이 없으면 그 절도 없다`() {
+        val materials = listOf(
+            EngineToday.Material("iljin.cheongan", "favorable", "새로 시작하는 일", emptyList(), null),
+        )
+
+        val user = prompt.user(materials, ConcernCategory.CAREER)
+
+        assertEquals(
+            """
+            [좋은 쪽 재료]
+            - iljin.cheongan, effect: favorable, plain_meaning: 새로 시작하는 일
+
+            [고민 분야]
+            직장·취업
+            """.trimIndent(),
+            user,
+        )
+        assertEquals("[고민 분야]\n직장·취업", prompt.user(emptyList(), ConcernCategory.CAREER))
+    }
+
+    @Test
+    fun `오늘 한 줄은 그 절에만 실리고 다른 절에 다시 나오지 않는다`() {
+        val materials = listOf(
+            EngineToday.Material("headline", "favorable", null, emptyList(), "집중하기 좋아요"),
+            EngineToday.Material("iljin.cheongan", "favorable", "새로 시작하는 일", emptyList(), null),
+        )
+
+        val user = prompt.user(materials, ConcernCategory.CAREER)
+
+        assertEquals(1, Regex("- headline").findAll(user).count())
+        assertTrue(user.startsWith("[오늘 한 줄]\n- headline, effect: favorable, sentence: 집중하기 좋아요\n\n[좋은 쪽 재료]\n- iljin.cheongan"))
+    }
+
+    @Test
+    fun `지시문의 재료 읽기 절에 방향 규칙 다섯 줄이 effect 줄 바로 뒤에 있다`() {
+        val reading = prompt.system().substringAfter("## 엔진 재료 읽기\n\n").substringBefore("\n\n## ").lines()
+        val effectLine = reading.indexOfFirst { it.startsWith("- 읽을 것은 effect 값") }
+
+        assertEquals(
+            listOf(
+                "- 조심할 쪽 재료의 쉬운 뜻은 그 성향이 지나치거나 엇나가는 모습으로 읽는다. 조심할 쪽 재료로 「~하기 좋은 날」「~하기 좋아요」를 쓰지 않는다.",
+                "- 조언 제목과 본문 첫 문장은 [오늘 한 줄]과 같은 쪽으로 쓴다. 오늘 한 줄이 조심할 쪽이면 본문은 그 모습을 피하는 행동을 권한다.",
+                "- goodPoint는 좋은 쪽 재료(없으면 오늘 한 줄의 반대 모습)에서, cautionPoint는 조심할 쪽 재료(없으면 오늘 한 줄의 반대 모습)에서 쓴다. cautionPoint는 피할 모습을 그대로 쓰고 「~피하기」「~줄이기」처럼 할 일 꼴로 뒤집지 않는다.",
+                "- 재료의 쉬운 뜻에 든 장면이 고민 분야와 다르면 그 성향만 가져와 고민 분야의 장면으로 쓴다. 다른 분야의 장면(돈 고민이 아닌데 장바구니·할인 문구 같은 것)을 가져오지 않는다.",
+                "- [오늘 한 줄]의 문장을 본문에 그대로 옮기지 않는다. 같은 쪽의 뜻을 다른 말과 장면으로 쓴다.",
+            ),
+            reading.subList(effectLine + 1, effectLine + 6),
+        )
+        // 머리의 재료 설명은 사용자 메시지의 절 이름과 같다
+        assertContains(reading.first(), "[오늘 한 줄]·[좋은 쪽 재료]·[조심할 쪽 재료]·[어느 쪽도 아닌 재료]")
     }
 
     @Test

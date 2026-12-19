@@ -27,6 +27,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DailyFortuneGeneratorTest {
     private val input = SajuInput("김하늘", Gender.FEMALE, BirthDate(1979, 12, 23), CalendarType.SOLAR, false, LocalTime.of(12, 35))
@@ -53,7 +54,10 @@ class DailyFortuneGeneratorTest {
         val prompt = llm.requests.single()
         assertEquals(DailyFortunePrompt.PURPOSE, prompt.purpose)
         assertContains(prompt.user, "iljin.cheongan")
-        assertContains(prompt.user, "[고민 분야]\n직장·취업")
+        // 재료는 쪽마다 절로 나뉘고, 오늘 한 줄은 쪽과 써 둔 문장만 싣는다
+        assertTrue(prompt.user.startsWith("[오늘 한 줄]\n- headline, effect: favorable, sentence: 방해받지 않고 나만의 작업에 집중하기 좋아요\n\n"))
+        assertContains(prompt.user, "[조심할 쪽 재료]\n- iljin.jiji, effect: less-favorable")
+        assertTrue(prompt.user.endsWith("[고민 분야]\n직장·취업"))
         assertFalse(DailyFortunePrompt.RETRY_TITLE in prompt.user)
         assertFalse("김하늘" in prompt.user)
         assertFalse("1979" in prompt.user)

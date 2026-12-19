@@ -41,8 +41,8 @@ class DailyFortuneWriterTest {
         assertEquals(2, llm.requests.size)
         val first = llm.requests[0].user
         val retry = llm.requests[1].user
-        assertContains(first, "[고민 분야]\n재물")
-        // 다시 묻는 메시지는 처음 메시지 뒤에 다시 쓸 조각 블록만 붙인다
+        assertTrue(first.endsWith("[고민 분야]\n재물"))
+        // 다시 묻는 메시지는 처음 메시지(고민 분야가 끝) 뒤에 다시 쓸 조각 블록만 붙인다
         assertTrue(retry.startsWith(first + "\n\n[${DailyFortunePrompt.RETRY_TITLE}]\n"))
         val items = jsonMapper.readTree(retry.lines().last())
         assertEquals(listOf("adviceTitle", "cautionPoint"), items.values().map { it["key"].asString() })
