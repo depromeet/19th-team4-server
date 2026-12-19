@@ -171,7 +171,7 @@ class StubSajuEngineClient(
             "hero.headline", "hero.gemstone.modifier.sipsin", "hero.gemstone.stone",
             "last_year.introduction", "last_year.text", "last_year.low_month.headline",
             "last_year.incoming_energy.headline", "last_year.incoming_energy.name", "last_year.incoming_energy.description",
-            "innate_self.closing", "innate_self.others_view",
+            "innate_self.others_view",
             "this_year.throughline", "this_year.headline", "this_year.incoming_energy.name",
             "this_year.incoming_energy.description", "this_year.incoming_energy.interaction", "this_year.changes.timing",
             "lacking_energy.text", "lacking_energy.practice",
@@ -187,7 +187,17 @@ class StubSajuEngineClient(
             .put("text", "[stub] last → [stub] this").putObject("selected_by")
         ORDINALS.take(2).forEach { ordinal ->
             sentence(sentences, "innate_self.core_energy.description", "innate_self.core_energy.description.$ordinal", "ordinal" to ordinal)
+            sentence(
+                sentences, "innate_self.closing", "innate_self.closing.$ordinal.$concern",
+                "ordinal" to ordinal, "concern-category" to concern,
+            )
+        }
+        ORDINALS.forEach { ordinal ->
             sentence(sentences, "innate_self.core_energy.metaphor", "innate_self.core_energy.metaphor.$ordinal", "ordinal" to ordinal)
+        }
+        // 들어오는 기운 이야기(도착, 만남, 그래서). 합 문장은 내지 않는다
+        listOf("arrival", "meeting", "outcome").forEach { part ->
+            sentence(sentences, "this_year.incoming_energy.$part", "this_year.incoming_energy.$part.$concern", "concern-category" to concern)
         }
         ORDINALS.forEach { ordinal ->
             sentence(sentences, "innate_self.chip.strong", "innate_self.chip.strong.$ordinal", "ordinal" to ordinal)
@@ -362,8 +372,8 @@ class StubSajuEngineClient(
     private companion object {
         const val STUB = "stub"
         const val HEALTH = "health"
-        const val REPORT_VERSION = "saju.report@2.3.0"
-        const val TODAY_VERSION = "saju.today@1.1.0"
+        const val REPORT_VERSION = "saju.report@2.4.0"
+        const val TODAY_VERSION = "saju.today@1.2.0"
 
         /** 1970-01-01이 신사(60갑자의 열여덟째)다 */
         const val EPOCH_DAY_SEXAGENARY_INDEX = 17L

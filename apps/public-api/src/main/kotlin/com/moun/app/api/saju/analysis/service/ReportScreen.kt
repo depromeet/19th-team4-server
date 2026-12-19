@@ -194,15 +194,16 @@ class ReportScreen(
             BasicTrait(text ?: PLACEHOLDER, line == WEAKNESS)
         }
         val padded = traits + (traits.size until TRAITS).map { BasicTrait(PLACEHOLDER, it == TRAITS - 1) }
-        val metaphors = ordered("innate_self.core_energy.metaphor", 2)
+        val metaphors = ordered("innate_self.core_energy.metaphor", 3)
         val hasWeakness = dispositions.any { it.line == WEAKNESS }
         return BasicCard(
             title = text("innate_self.introduction") ?: PLACEHOLDER,
             personality = paragraph(texts("innate_self.core_energy.description")),
             traits = padded,
-            traitsConclusion = firstLine(texts("innate_self.closing")) ?: PLACEHOLDER,
+            traitsConclusion = joined(ordered("innate_self.closing", 2)) ?: PLACEHOLDER,
             dayMasterName = text("innate_self.core_energy.name") ?: PLACEHOLDER,
-            dayMasterDescription = if (metaphors.all { it != null }) paragraph(metaphors) else PLACEHOLDER,
+            // 첫째와 둘째 줄이 모두 있어야 싣고, 셋째 줄은 엔진이 보냈을 때만 잇는다
+            dayMasterDescription = if (metaphors.take(2).all { it != null }) paragraph(metaphors) else PLACEHOLDER,
             strengths = fixed(texts("innate_self.chip.strong"), CHIPS),
             weaknesses = fixed(texts("innate_self.chip.weak"), CHIPS),
             impression = paragraph(texts("innate_self.others_view")),
@@ -230,7 +231,7 @@ class ReportScreen(
             summary = paragraph(texts("this_year.headline")),
             incomingEnergy = IncomingEnergy(
                 name = energyName("this_year", report.thisYear?.seunStemOhaeng),
-                description = text("this_year.incoming_energy.interaction") ?: PLACEHOLDER,
+                description = joined(incomingStory("this_year")) ?: PLACEHOLDER,
             ),
             firstHalf = firstHalf.description,
             secondHalf = secondHalf.description,
@@ -365,6 +366,29 @@ class ReportScreen(
         val modifier = text("$year.incoming_energy.modifier") ?: return PLACEHOLDER
         val element = EngineVocabulary.element(ohaeng)?.let(ELEMENT_NAMES::get) ?: return PLACEHOLDER
         return "$modifier ${element}의 기운"
+    }
+
+    /**
+     * 들어오는 기운 이야기. 도착, 만남, 그래서 세 문장을 차례대로 잇는다. 만남과 그래서는 일간과 그해 천간이 합할 때 오는
+     * 합 문장이 있으면 그 문장을 쓴다. 세 문장 가운데 하나라도 없으면 일상 장면 한 문장(`interaction`)만 쓴다.
+     */
+    private fun incomingStory(year: String): List<String> {
+        val field = "$year.incoming_energy"
+        val arrival = text("$field.arrival")
+        val meeting = text("$field.meeting_hap") ?: text("$field.meeting")
+        val outcome = text("$field.outcome_hap") ?: text("$field.outcome")
+        if (arrival != null && meeting != null && outcome != null) return listOf(arrival, meeting, outcome)
+        return listOfNotNull(text("$field.interaction"))
+    }
+
+    /** 한 문장이면 그대로, 여러 문장이면 한 문단으로 잇는다. 문장이 없으면 null이다 */
+    private fun joined(lines: List<String?>): String? {
+        val kept = lines.filterNotNull()
+        return when (kept.size) {
+            0 -> null
+            1 -> kept.single()
+            else -> paragraph(kept)
+        }
     }
 
     /** ordinal(one, two …) 차례의 문장. 없는 자리는 null이다 */

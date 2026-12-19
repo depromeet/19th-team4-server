@@ -102,7 +102,7 @@ class EngineModeApiTest {
         assertEquals("ENGINE_V2", done["resultFormat"].asString())
         val result = done["result"]
         assertEquals("rule:v1", result["calculation"]["engines"]["pillars"].asString())
-        assertEquals("saju.report@2.3.0", result["calculation"]["engines"]["flow"].asString())
+        assertEquals("saju.report@2.4.0", result["calculation"]["engines"]["flow"].asString())
         assertEquals(12, result["calculation"]["targetYear"]["monthlyScores"].size())
         assertTrue(result["calculation"]["pastYear"]["flowScore"].isNull)
         assertEquals(5, result["calculation"]["fiveElements"].size())

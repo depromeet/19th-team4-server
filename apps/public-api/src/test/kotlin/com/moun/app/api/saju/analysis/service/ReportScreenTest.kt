@@ -238,6 +238,79 @@ class ReportScreenTest {
     }
 
     @Test
+    fun `비유는 두 줄이면 두 줄, 셋째 줄이 오면 세 줄을 한 문단으로 잇는다`() {
+        val two = checkNotNull(screen("saju-report-career.json").cards).basic.dayMasterDescription
+        val response = response("saju-report-career.json")
+        sentence(response, "innate_self.core_energy.metaphor", "그래서 곁에 있으면 몸도 마음도 따뜻해져요", "ordinal" to "three")
+        val three = checkNotNull(screen(response).cards).basic.dayMasterDescription
+
+        assertEquals("구름 없는 하늘 한가운데 높이 뜬 태양이에요. 얼어 있던 서리와 눈을 금방 녹여 버려요.", two)
+        assertEquals("$two 그래서 곁에 있으면 몸도 마음도 따뜻해져요.", three)
+    }
+
+    @Test
+    fun `비유 둘째 줄이 없으면 셋째 줄이 와도 보류 표시다`() {
+        val response = response("saju-report-career.json")
+        removeSentences(response) { it["key"].asString() == "innate_self.core_energy.metaphor.byeong.two" }
+        sentence(response, "innate_self.core_energy.metaphor", "셋째", "ordinal" to "three")
+
+        assertEquals(PLACEHOLDER, checkNotNull(screen(response).cards).basic.dayMasterDescription)
+    }
+
+    @Test
+    fun `들어오는 기운은 도착, 만남, 그래서 세 문장을 잇고 합 문장이 있으면 합 문장을 쓴다`() {
+        fun story(edit: (ObjectNode) -> Unit): String {
+            val response = response("saju-report-career.json")
+            edit(response)
+            return checkNotNull(screen(response).cards).targetYear.incomingEnergy.description
+        }
+        val full: (ObjectNode) -> Unit = { response ->
+            sentence(response, "this_year.incoming_energy.arrival", "올해는 뜨거운 바람이 불어와요")
+            sentence(response, "this_year.incoming_energy.meeting", "하늘님 곁에 같은 불이 하나 더 붙어요")
+            sentence(response, "this_year.incoming_energy.outcome", "그래서 해 볼 일이 부쩍 늘어나요")
+        }
+
+        assertEquals(
+            "올해는 뜨거운 바람이 불어와요. 하늘님 곁에 같은 불이 하나 더 붙어요. 그래서 해 볼 일이 부쩍 늘어나요.",
+            story(full),
+        )
+        assertEquals(
+            "올해는 뜨거운 바람이 불어와요. 둘이 손을 잡아요. 그래서 함께 움직이게 돼요.",
+            story { response ->
+                full(response)
+                sentence(response, "this_year.incoming_energy.meeting_hap", "둘이 손을 잡아요")
+                sentence(response, "this_year.incoming_energy.outcome_hap", "그래서 함께 움직이게 돼요")
+            },
+        )
+        // 세 문장 가운데 하나라도 없으면 일상 장면 한 문장이다
+        assertEquals(
+            "또래 모임에서 목소리가 커져 주변이 한발 물러서게 돼요",
+            story { response ->
+                full(response)
+                removeSentences(response) { it["field"].asString() == "this_year.incoming_energy.outcome" }
+            },
+        )
+        assertEquals(
+            PLACEHOLDER,
+            story { response -> removeSentences(response) { it["field"].asString() == "this_year.incoming_energy.interaction" } },
+        )
+    }
+
+    @Test
+    fun `맺음 문장이 둘이면 한 문단으로 잇고 하나면 그대로 쓴다`() {
+        val response = response("saju-report-career.json")
+        removeSentences(response) { it["field"].asString() == "innate_self.closing" }
+        // 엔진이 낸 차례와 상관없이 ordinal 차례로 잇는다
+        sentence(response, "innate_self.closing", "그래도 그 덕에 버틴 날도 많았어요", "ordinal" to "two")
+        sentence(response, "innate_self.closing", "그래서 2026년이 유독 버거웠을 거예요", "ordinal" to "one")
+
+        val basic = checkNotNull(screen(response).cards).basic
+
+        assertEquals("그래서 2026년이 유독 버거웠을 거예요. 그래도 그 덕에 버틴 날도 많았어요.", basic.traitsConclusion)
+        assertEquals("그래서 2026년이 유독 버거웠을 거예요", checkNotNull(screen("saju-report-career.json").cards).basic.traitsConclusion)
+    }
+
+    @Test
     fun `필수 숫자 칸이 비면 결과를 쓰지 않는다`() {
         val response = response("saju-report-career.json")
         (response["results"]["lacking_energy"]["distribution"] as ArrayNode).remove(4)
@@ -263,6 +336,20 @@ class ReportScreenTest {
         ReportScreen(EngineReport.parse(FakeEngine.mapper.writeValueAsString(response)), pillars, "rule:v1", 2027, "하늘님").result()
 
     private fun response(example: String): ObjectNode = FakeEngine.example(example)["response"] as ObjectNode
+
+    private fun sentence(response: ObjectNode, field: String, text: String, vararg selectedBy: Pair<String, String>) {
+        (response["results"]["sentences"] as ArrayNode).addObject().apply {
+            put("field", field)
+            put("key", "$field.test")
+            putObject("selected_by").apply { selectedBy.forEach { (name, value) -> put(name, value) } }
+            put("text", text)
+        }
+    }
+
+    private fun removeSentences(response: ObjectNode, matches: (ObjectNode) -> Boolean) {
+        val sentences = response["results"]["sentences"] as ArrayNode
+        (sentences.size() - 1 downTo 0).filter { matches(sentences[it] as ObjectNode) }.forEach(sentences::remove)
+    }
 
     private fun json(value: Any): String = JsonMapper.builder().build().writeValueAsString(value)
 }
