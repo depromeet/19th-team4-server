@@ -13,11 +13,12 @@ class StoneAssetPropertiesTest {
     private val runner = ApplicationContextRunner().withUserConfiguration(Config::class.java)
 
     @Test
-    fun `설정이 없으면 버전 1, 이미지 107장, 주소 없음이다`() {
+    fun `설정이 없으면 버전 1, 이미지 107장, 최근 10개 피하기, 주소 없음이다`() {
         runner.run { context ->
             val properties = context.getBean(StoneAssetProperties::class.java)
             assertEquals(1, properties.version)
             assertEquals(107, properties.count)
+            assertEquals(10, properties.recent)
             assertEquals("", properties.baseUrl)
             assertNull(StoneAssetUrls(properties).of(1))
         }
@@ -40,6 +41,7 @@ class StoneAssetPropertiesTest {
         for (property in listOf(
             "stone.asset.version=0",
             "stone.asset.count=0",
+            "stone.asset.recent=-1",
             "stone.asset.base-url=http://assets.example",
         )) {
             runner.withPropertyValues(property).run { context ->

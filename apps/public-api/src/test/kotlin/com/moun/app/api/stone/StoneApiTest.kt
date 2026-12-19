@@ -138,7 +138,7 @@ class StoneApiTest {
     }
 
     @Test
-    fun `한 돌탑의 미션돌은 이미지 번호가 겹치지 않고 주춧돌은 번호가 없다`() {
+    fun `최근 미션돌끼리는 이미지 번호가 겹치지 않고 주춧돌은 번호가 없다`() {
         val granted = (1L..5L).map { grant(it, day.plusDays(it)) }
         val stacked = call("POST", "/stones/${granted.first()}/stack", 200)["data"]
         assertTrue(stacked.has("assetNo"))

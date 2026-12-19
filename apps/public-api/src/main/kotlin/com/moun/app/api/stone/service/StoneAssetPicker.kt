@@ -7,13 +7,13 @@ import kotlin.random.Random
 
 /** 새 미션돌의 이미지 에셋 번호를 정한다 */
 fun interface StoneAssetPicker {
-    /** @param used 같은 소원의 미션돌이 이미 쓴 번호. 지금 범위 밖의 값은 무시한다 */
-    fun pick(used: Collection<Int>): Int
+    /** @param recent 같은 소원에서 최근에 받은 미션돌의 번호 */
+    fun pick(recent: Collection<Int>): Int
 }
 
 /**
- * 같은 소원에서 가장 적게 쓴 번호 가운데 무작위로 고른다. 그래서 이미지를 다 쓰기 전까지 한 돌탑 안에서 겹치지 않는다.
- * 회원과 사주는 쓰지 않는다.
+ * 최근 미션돌의 번호를 뺀 나머지에서 무작위로 고른다. 돌탑에서 가까이 쌓이는 돌끼리 이미지가 겹치지 않게 하려는 것이고,
+ * 오래된 돌과는 겹쳐도 된다. 뺄 번호가 범위를 모두 덮으면 전체에서 고른다. 회원과 사주는 쓰지 않는다.
  */
 @Component
 class DefaultStoneAssetPicker internal constructor(
@@ -24,10 +24,9 @@ class DefaultStoneAssetPicker internal constructor(
     @Autowired
     constructor(properties: StoneAssetProperties) : this(properties, Random.Default)
 
-    override fun pick(used: Collection<Int>): Int {
+    override fun pick(recent: Collection<Int>): Int {
         val range = 1..properties.count
-        val counts = used.filter { it in range }.groupingBy { it }.eachCount()
-        val least = range.minOf { counts[it] ?: 0 }
-        return range.filter { (counts[it] ?: 0) == least }.random(random)
+        val excluded = recent.toSet()
+        return range.filterNot { it in excluded }.ifEmpty { range.toList() }.random(random)
     }
 }

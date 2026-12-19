@@ -4,33 +4,38 @@ import com.moun.app.api.stone.config.StoneAssetProperties
 import org.junit.jupiter.api.Test
 import kotlin.random.Random
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DefaultStoneAssetPickerTest {
-    private fun picker(count: Int = 100, seed: Int = 7) =
+    private fun picker(count: Int = 107, seed: Int = 7) =
         DefaultStoneAssetPicker(StoneAssetProperties(count = count), Random(seed))
 
     @Test
-    fun `범위 안에서 고르고 같은 소원에서 쓴 번호를 피한다`() {
+    fun `범위 안에서 고르고 최근 번호를 피한다`() {
         val picker = picker()
-        assertTrue(picker.pick(emptyList()) in 1..100)
-        assertEquals(100, picker.pick((1..99).toList()))
+        assertTrue(picker.pick(emptyList()) in 1..107)
+        assertEquals(107, picker.pick((1..106).toList()))
 
-        val used = mutableListOf<Int>()
-        repeat(100) { used += picker.pick(used) }
-        assertEquals((1..100).toList(), used.sorted())
+        val recent = (1..10).toList()
+        repeat(200) {
+            val picked = picker.pick(recent)
+            assertTrue(picked in 11..107)
+        }
     }
 
     @Test
-    fun `모두 쓴 뒤에는 가장 적게 쓴 번호에서 고른다`() {
-        val used = (1..100).toList() + (1..100).filter { it != 42 }
-        assertEquals(42, picker().pick(used))
+    fun `최근 번호가 범위를 모두 덮으면 전체에서 고르고 범위 밖 번호는 영향이 없다`() {
+        assertTrue(picker(count = 3).pick(listOf(1, 2, 3)) in 1..3)
+        assertEquals(2, picker(count = 2).pick(listOf(1, 150)))
     }
 
     @Test
-    fun `범위 밖의 번호는 무시하고 같은 seed면 같은 번호다`() {
-        assertEquals(1, picker(count = 1).pick(listOf(1, 2, 150)))
-        assertEquals(2, picker(count = 2).pick(listOf(1, 150, 150)))
+    fun `최근이 아닌 번호는 다시 나올 수 있고 같은 seed면 같은 번호다`() {
+        val picker = picker(count = 12)
+        val picks = List(300) { picker.pick(listOf(1, 2)) }
+        assertFalse(1 in picks || 2 in picks)
+        assertEquals((3..12).toSet(), picks.toSet())
         assertEquals(picker(seed = 3).pick(emptyList()), picker(seed = 3).pick(emptyList()))
     }
 }
