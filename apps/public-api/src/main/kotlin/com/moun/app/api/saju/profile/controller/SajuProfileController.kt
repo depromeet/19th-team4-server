@@ -4,9 +4,9 @@ import com.moun.app.api.common.security.AuthMember
 import com.moun.app.api.saju.analysis.dto.SajuAnalysisRequest
 import com.moun.app.api.saju.analysis.dto.SajuAnalysisResponse
 import com.moun.app.api.saju.profile.dto.SajuClaimRequest
+import com.moun.app.api.saju.profile.dto.SajuProfileResponse
 import com.moun.app.api.saju.profile.service.SajuProfileReader
 import com.moun.app.api.saju.profile.service.SajuProfileService
-import com.moun.app.api.saju.profile.service.SajuProfileView
 import com.moun.app.domain.saju.entity.AnalysisStatus
 import com.moun.app.support.web.error.ApiErrorResponse
 import com.moun.app.support.web.response.ApiResult
@@ -46,7 +46,7 @@ class SajuProfileController(
     fun claim(
         @AuthenticationPrincipal authMember: AuthMember,
         @Valid @RequestBody request: SajuClaimRequest,
-    ): ApiResult<SajuProfileView> = ApiResult.created(service.claim(authMember.id, request.requestKey))
+    ): ApiResult<SajuProfileResponse> = ApiResult.created(SajuProfileResponse.of(service.claim(authMember.id, request.requestKey)))
 
     @Operation(summary = "사주 정보 수정", description = "새 분석을 요청한다. 같은 키로 분석 상태를 확인하거나 최신 수정의 실패를 재시도한다.")
     @ApiResponse(responseCode = "202", description = "수정 분석 진행 중")
@@ -76,6 +76,6 @@ class SajuProfileController(
     @GetMapping("/analysis")
     fun get(@AuthenticationPrincipal authMember: AuthMember): ApiResult<SajuAnalysisResponse> {
         val profile = reader.requireByMemberId(authMember.id)
-        return ApiResult.ok(SajuAnalysisResponse(profile.requestKey, AnalysisStatus.COMPLETED, profile.result))
+        return ApiResult.ok(SajuAnalysisResponse(profile.requestKey, AnalysisStatus.COMPLETED, profile.resultFormat, profile.result))
     }
 }

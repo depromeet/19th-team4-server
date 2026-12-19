@@ -1,30 +1,25 @@
 package com.moun.app.api.saju.profile.service
 
-import com.moun.app.api.saju.analysis.dto.SajuAnalysisResult
+import com.moun.app.api.saju.analysis.service.StoredAnalysisReader
 import com.moun.app.domain.saju.entity.AnalysisStatus
 import com.moun.app.domain.saju.error.SajuErrorCode
 import com.moun.app.domain.saju.repository.SajuAnalysisRepository
 import com.moun.app.domain.saju.repository.SajuProfileRepository
 import com.moun.app.support.error.DomainException
 import org.springframework.stereotype.Service
-import tools.jackson.databind.json.JsonMapper
 
 @Service
 class SajuProfileReader(
     private val profiles: SajuProfileRepository,
     private val analyses: SajuAnalysisRepository,
-    private val jsonMapper: JsonMapper,
+    private val results: StoredAnalysisReader,
 ) {
     fun findByMemberId(memberId: Long): SajuProfileView? {
         val profile = profiles.findById(memberId).orElse(null) ?: return null
         val analysis = analyses.findById(profile.currentAnalysisId).orElseThrow()
         check(analysis.memberId == memberId && analysis.status == AnalysisStatus.COMPLETED)
-        val input = analysis.inputSnapshot
-        val result = jsonMapper.readValue(checkNotNull(analysis.result), SajuAnalysisResult::class.java)
-        return SajuProfileView(
-            memberId, analysis.requestKey, input.name, input.gender, input.birthDate, input.calendarType,
-            input.leapMonth, input.birthTime, analysis.concernCategory, result,
-        )
+        val stored = checkNotNull(results.read(analysis))
+        return SajuProfileView(memberId, analysis.requestKey, analysis.inputSnapshot, analysis.concernCategory, stored)
     }
 
     fun requireByMemberId(memberId: Long): SajuProfileView =

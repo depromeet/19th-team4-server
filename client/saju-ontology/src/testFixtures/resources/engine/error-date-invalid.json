@@ -1,0 +1,39 @@
+{
+  "description": "오류: 없는 날짜 (HTTP 400, error.code input.date_invalid)",
+  "request": {
+    "question": "saju.chart",
+    "profile": "balanced-kr.v1",
+    "subjects": [
+      {
+        "id": "me",
+        "birth": {
+          "calendar": "solar",
+          "date": "1942-02-30",
+          "time": "06:12",
+          "place": {
+            "timezone": "Asia/Seoul"
+          },
+          "sex": "male"
+        }
+      }
+    ]
+  },
+  "response": {
+    "error": {
+      "code": "input.date_invalid",
+      "message": "존재하지 않는 날짜입니다",
+      "details": [
+        {
+          "path": "subjects[0].birth.date"
+        }
+      ],
+      "retryable": false
+    },
+    "metadata": {
+      "api": "v1",
+      "engine": "0.1.0",
+      "knowledge_base_version": "development-2bba41a6213f",
+      "channel": "development"
+    }
+  }
+}

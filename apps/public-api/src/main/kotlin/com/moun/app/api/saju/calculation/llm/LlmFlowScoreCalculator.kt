@@ -9,14 +9,12 @@ import com.moun.app.domain.saju.calculation.port.YearFlow
 import com.moun.app.infra.ai.LlmClient
 import com.moun.app.infra.ai.LlmRequest
 import com.moun.app.infra.ai.generate
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Component
 
 /**
  * LLM으로 한 해의 흐름 점수와 월별 점수를 구한다. 가장 좋은 달과 가장 낮은 달은 [YearFlow]가 월별 점수에서 구한다.
  */
 @Component
-@ConditionalOnProperty(prefix = "saju.engine", name = ["flow"], havingValue = "llm", matchIfMissing = true)
 class LlmFlowScoreCalculator(
     private val llmClient: LlmClient,
     private val properties: SajuCalculationProperties,

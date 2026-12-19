@@ -7,17 +7,32 @@ import com.moun.app.domain.saju.calculation.ganji.HeavenlyStem
 import com.moun.app.domain.saju.calculation.ganji.Pillar
 import com.moun.app.domain.saju.calculation.port.YearFlow
 import com.moun.app.domain.saju.calculation.rule.SajuTables
+import io.swagger.v3.oas.annotations.media.Schema
 
 /**
- * `saju_analysis.result`에 저장하는 분석 결과. 한 번 저장하면 다시 계산하지 않는다.
+ * 결과 화면의 분석 결과. 저장한 원문(엔진 응답이나 예전 LLM 결과)에서 조회할 때마다 다시 조립한다.
  *
- * @property calculation 계산 값. 풀이 문장은 이 값을 넣어 만든다
+ * @property calculation 계산 값
+ * @property gem 원석. 엔진이 보류했으면 null이다
+ * @property notices 결과 화면 알림. 서버만 내는 칸이다
  */
 data class SajuAnalysisResult(
     val calculation: CalculationResult,
+    @field:Schema(description = "원석. 정하지 못했으면 null이고 프론트는 고정 제목을 그린다", nullable = true)
     val gem: GemResult? = null,
     val cards: InterpretationCards? = null,
     val wishSuggestions: WishSuggestions? = null,
+    @field:Schema(description = "결과 화면 알림. 보류 까닭, 시각 모름, 없음 알림이 대상 칸과 함께 실린다")
+    val notices: List<ScreenNotice> = emptyList(),
+)
+
+/**
+ * @property target 알림이 걸린 칸(예: `hero`, `calculation.fiveElements`, `on_hold`)
+ * @property text 화면 글
+ */
+data class ScreenNotice(
+    val target: String,
+    val text: String,
 )
 
 /**
@@ -71,13 +86,15 @@ data class PillarResult(
 }
 
 /**
- * 가장 좋은 달과 낮은 달도 함께 저장한다. 고르는 규칙이 나중에 바뀌어도 이미 보여 준 결과는 그대로여야 한다.
+ * 한 해의 흐름.
  *
- * @property monthlyScores 1월부터 12월까지의 흐름 점수
+ * @property flowScore 지난해는 화면이 읽지 않아 엔진 결과에서 늘 null이다
+ * @property monthlyScores 1월부터 12월까지의 흐름 점수(엔진 결과는 0–100 막대 높이)
  */
 data class YearFlowResult(
     val year: Int,
-    val flowScore: Int,
+    @field:Schema(nullable = true)
+    val flowScore: Int?,
     val monthlyScores: List<Int>,
     val bestMonth: Int,
     val lowestMonth: Int,

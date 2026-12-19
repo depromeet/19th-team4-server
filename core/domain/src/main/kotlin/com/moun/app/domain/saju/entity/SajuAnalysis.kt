@@ -24,6 +24,7 @@ import java.time.LocalDateTime
  * @property concernCategory 고민 분야. 건너뛰면 null
  * @property targetYear 풀이 대상 연도
  * @property result 분석 결과 JSON. 끝나기 전에는 null
+ * @property resultFormat [result]의 모양. 응답은 이 값으로 고른다
  * @property startedAt 지금 실행이 시작한 시각. 오래된 PENDING을 찾을 때 쓴다
  */
 @Entity
@@ -52,6 +53,10 @@ class SajuAnalysis(
 
     @JdbcTypeCode(SqlTypes.JSON)
     var result: String? = null
+        protected set
+
+    @Enumerated(EnumType.STRING)
+    var resultFormat: ResultFormat = ResultFormat.LLM_V1
         protected set
 
     var startedAt: LocalDateTime = startedAt

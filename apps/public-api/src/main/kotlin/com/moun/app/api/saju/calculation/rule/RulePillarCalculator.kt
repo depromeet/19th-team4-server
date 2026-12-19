@@ -4,7 +4,6 @@ import com.moun.app.domain.saju.calculation.ganji.BirthInput
 import com.moun.app.domain.saju.calculation.ganji.FourPillars
 import com.moun.app.domain.saju.calculation.port.PillarCalculator
 import com.moun.app.domain.saju.calculation.rule.PillarRule
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Component
 
 /**
@@ -12,7 +11,6 @@ import org.springframework.stereotype.Component
  * LLM을 부르지 않아 시간 제한과 다시 부르기가 없다.
  */
 @Component
-@ConditionalOnProperty(prefix = "saju.engine", name = ["pillars"], havingValue = "rule", matchIfMissing = true)
 class RulePillarCalculator : PillarCalculator {
 
     override val engineId = "rule:v1"

@@ -1,7 +1,6 @@
 package com.moun.app.api.saju.analysis.service
 
 import com.moun.app.api.saju.analysis.config.SajuAnalysisProperties
-import com.moun.app.api.saju.analysis.dto.SajuAnalysisResult
 import com.moun.app.api.saju.analysis.dto.SajuAnalysisView
 import com.moun.app.api.saju.analysis.dto.WishSuggestions
 import com.moun.app.domain.common.time.BusinessDay
@@ -16,7 +15,6 @@ import com.moun.app.support.error.CommonErrorCode
 import com.moun.app.support.error.DomainException
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
-import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
 import java.time.LocalDateTime
 
@@ -35,8 +33,8 @@ class SajuAnalysisService(
     private val runner: SajuAnalysisRunner,
     private val properties: SajuAnalysisProperties,
     private val clock: Clock,
-    private val jsonMapper: JsonMapper,
     private val businessDay: BusinessDay,
+    private val results: StoredAnalysisReader,
 ) {
     /**
      * 같은 키로 다른 입력이 와도 처음 입력으로 계속한다. 입력을 바꾸려면 새 키로 요청한다.
@@ -62,7 +60,7 @@ class SajuAnalysisService(
         if (analysis.status != AnalysisStatus.COMPLETED) {
             throw DomainException(SajuErrorCode.SAJU_ANALYSIS_NOT_COMPLETED)
         }
-        return view(analysis).result?.wishSuggestions
+        return results.read(analysis)?.screen(analysis.inputSnapshot.name)?.wishSuggestions
     }
 
     internal fun validate(input: SajuInput) {
@@ -88,11 +86,11 @@ class SajuAnalysisService(
         val id = analysis.id
         val attempt = analysis.attempt
         if (executor.submit { runner.run(id, attempt) }) {
-            return SajuAnalysisView(analysis.requestKey, AnalysisStatus.PENDING, null)
+            return SajuAnalysisView(analysis.requestKey, AnalysisStatus.PENDING, null, null)
         }
         // 다 차서 받지 못했다. 같은 키로 다시 요청하면 다시 시작한다
         repository.fail(id, attempt, now())
-        return SajuAnalysisView(analysis.requestKey, AnalysisStatus.FAILED, null)
+        return SajuAnalysisView(analysis.requestKey, AnalysisStatus.FAILED, null, null)
     }
 
     /** 회원이 가져간 분석은 로그인 전 요청 키로 볼 수 없다 */
@@ -100,11 +98,16 @@ class SajuAnalysisService(
         repository.findByRequestKey(requestKey)?.takeIf { it.memberId == null }
             ?: throw DomainException(SajuErrorCode.SAJU_ANALYSIS_NOT_FOUND)
 
-    internal fun view(analysis: SajuAnalysis): SajuAnalysisView = SajuAnalysisView(
-        requestKey = analysis.requestKey,
-        status = analysis.status,
-        result = analysis.result?.let { jsonMapper.readValue(it, SajuAnalysisResult::class.java) },
-    )
+    internal fun view(analysis: SajuAnalysis): SajuAnalysisView {
+        val stored = results.read(analysis)
+        return SajuAnalysisView(
+            requestKey = analysis.requestKey,
+            status = analysis.status,
+            resultFormat = stored?.format,
+            // 호칭은 저장한 원문에 넣지 않고 응답을 만들 때 채운다
+            result = stored?.screen(analysis.inputSnapshot.name),
+        )
+    }
 
     private fun now(): LocalDateTime = LocalDateTime.now(clock)
 }

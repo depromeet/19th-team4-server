@@ -47,10 +47,15 @@ plugins.withId("java-test-fixtures") {
 // 돌릴 때: ANTHROPIC_API_KEY=... ./gradlew test -PllmTests
 val includeLlmTests = providers.gradleProperty("llmTests").isPresent
 
+// 실제 사주 엔진을 부르는 테스트(@Tag("engine"))는 엔진을 띄워야 해서 기본 실행과 CI에서 뺀다.
+// 돌릴 때: SAJU_ENGINE_BASE_URL=http://localhost:8788 ./gradlew test -PengineTests
+val includeEngineTests = providers.gradleProperty("engineTests").isPresent
+
 tasks.withType<Test>().configureEach {
     useJUnitPlatform {
         if (!includeLlmTests) excludeTags("llm")
+        if (!includeEngineTests) excludeTags("engine")
     }
-    // API 키(환경변수)는 태스크 입력이 아니라서, 키만 넣고 다시 돌리면 이전 결과(실호출을 건너뛴 결과)를 재사용한다
-    if (includeLlmTests) outputs.upToDateWhen { false }
+    // API 키와 엔진 주소(환경변수)는 태스크 입력이 아니라서, 값만 넣고 다시 돌리면 이전 결과(실호출을 건너뛴 결과)를 재사용한다
+    if (includeLlmTests || includeEngineTests) outputs.upToDateWhen { false }
 }

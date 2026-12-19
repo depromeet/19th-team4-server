@@ -16,5 +16,6 @@ dependencies {
 
     testImplementation(project(":support:test-support"))
     testImplementation(testFixtures(project(":core:domain")))
+    testImplementation(testFixtures(project(":client:saju-ontology")))
     testImplementation(libs.spring.boot.starter.webmvc.test)
 }

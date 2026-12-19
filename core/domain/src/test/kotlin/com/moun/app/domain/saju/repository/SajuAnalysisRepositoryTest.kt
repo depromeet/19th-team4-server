@@ -1,6 +1,7 @@
 package com.moun.app.domain.saju.repository
 
 import com.moun.app.domain.saju.entity.AnalysisStatus
+import com.moun.app.domain.saju.entity.ResultFormat
 import com.moun.app.domain.saju.entity.SajuAnalysis
 import com.moun.app.domain.saju.input.CalendarType
 import com.moun.app.domain.saju.input.ConcernCategory
@@ -57,6 +58,17 @@ class SajuAnalysisRepositoryTest {
         assertEquals(AnalysisStatus.COMPLETED, completed.status)
         assertEquals(RESULT_VALUE, completed.result!!.filterNot(Char::isWhitespace))
         assertEquals(LATER, completed.completedAt)
+        assertEquals(ResultFormat.LLM_V1, completed.resultFormat)
+    }
+
+    @Test
+    fun `결과와 함께 결과 형식을 저장한다`() {
+        val analysis = save()
+        assertEquals(ResultFormat.LLM_V1, analysis.resultFormat)
+
+        assertEquals(1, repository.complete(analysis.id, 1, RESULT, LATER, ResultFormat.ENGINE_V2))
+
+        assertEquals(ResultFormat.ENGINE_V2, repository.findByRequestKey(KEY)!!.resultFormat)
     }
 
     @Test
