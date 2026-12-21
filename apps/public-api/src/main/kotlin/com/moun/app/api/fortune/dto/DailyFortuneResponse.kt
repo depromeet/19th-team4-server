@@ -2,9 +2,6 @@ package com.moun.app.api.fortune.dto
 
 import com.moun.app.api.fortune.analysis.DailySajuAnalysis
 import com.moun.app.api.fortune.service.DailyFortuneView
-import com.moun.app.api.saju.engine.EngineFieldPath
-import com.moun.app.api.saju.engine.dto.NoticeResponse
-import com.moun.app.api.saju.engine.dto.OnHoldResponse
 import com.moun.app.domain.saju.entity.ResultFormat
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.LocalDate

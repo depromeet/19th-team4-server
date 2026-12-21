@@ -1,7 +1,6 @@
 package com.moun.app.api.fortune.dto
 
 import com.moun.app.api.fortune.analysis.DailySajuAnalysis
-import com.moun.app.api.saju.engine.dto.VocabularyTerm
 import com.moun.app.domain.saju.calculation.ganji.FiveElement
 import io.swagger.v3.oas.annotations.media.Schema
 

@@ -1,4 +1,4 @@
-package com.moun.app.api.saju.engine.dto
+package com.moun.app.api.fortune.dto
 
 import io.swagger.v3.oas.annotations.media.Schema
 

@@ -1,4 +1,4 @@
-package com.moun.app.api.saju.engine
+package com.moun.app.api.fortune.dto
 
 /**
  * 엔진 칸 경로(점으로 이은 snake_case)를 API 칸 경로로 바꾼다.
