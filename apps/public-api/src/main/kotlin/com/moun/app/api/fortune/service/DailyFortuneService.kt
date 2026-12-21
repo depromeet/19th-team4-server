@@ -1,6 +1,7 @@
 package com.moun.app.api.fortune.service
 
-import com.moun.app.api.fortune.analysis.StoredEngineToday
+import com.moun.app.api.fortune.analysis.DailyFortuneJsonCodec
+import com.moun.app.api.fortune.analysis.TimeScoreCalculator
 import com.moun.app.api.fortune.config.FortuneProperties
 import com.moun.app.api.saju.analysis.service.FormOfAddress
 import com.moun.app.api.saju.analysis.service.StoredAnalysisResult
@@ -8,7 +9,6 @@ import com.moun.app.api.saju.calculation.SajuCalculation
 import com.moun.app.api.saju.engine.SajuEngineMode
 import com.moun.app.api.saju.profile.service.SajuProfileReader
 import com.moun.app.api.saju.profile.service.SajuProfileView
-import com.moun.app.client.sajuontology.EngineToday
 import com.moun.app.client.sajuontology.error.EngineUnavailableException
 import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.fortune.entity.DailyFortune
@@ -27,9 +27,6 @@ import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
-import tools.jackson.databind.json.JsonMapper
-import tools.jackson.databind.node.NullNode
-import tools.jackson.module.kotlin.readValue
 import java.time.LocalDate
 
 /**
@@ -48,7 +45,6 @@ class DailyFortuneService(
     private val mode: SajuEngineMode,
     private val businessDay: BusinessDay,
     private val properties: FortuneProperties,
-    private val jsonMapper: JsonMapper,
     transactionManager: PlatformTransactionManager,
 ) {
     private val write = TransactionTemplate(transactionManager).apply {
@@ -102,7 +98,7 @@ class DailyFortuneService(
             memberId = memberId,
             fortuneDate = fortuneDate,
             dayGanji = daily.flow.dayPillar.toString(),
-            timeScores = jsonMapper.writeValueAsString(daily.flow.timeScores),
+            timeScores = DailyFortuneJsonCodec.writeTimeScores(daily.flow.timeScores),
             text = daily.text,
             calculationEngine = daily.engine,
         )
@@ -111,19 +107,13 @@ class DailyFortuneService(
     /** 엔진 원문과 조언 본문은 이름 없이 저장하고, 호칭은 읽을 때 채운다 */
     private fun engineFortune(memberId: Long, profile: SajuProfileView, fortuneDate: LocalDate): DailyFortune {
         val content = generator.generate(profile.input.toInput(), profile.concernCategory, fortuneDate, properties.generationTimeout)
-        val today = content.today
-        val raw = jsonMapper.readTree(today.raw)
-        val stored = StoredEngineToday(
-            version = StoredEngineToday.Version(today.version.question, today.version.knowledgeBaseVersion),
-            raw = raw,
-        )
+        val columns = DailyFortuneJsonCodec.engineColumns(content.analysis, content.rawEngineResponse)
         val generated = content.generatedText
         return DailyFortune(
             memberId = memberId,
             fortuneDate = fortuneDate,
             dayGanji = content.dayPillar.toString(),
-            // 시간대 점수 칸은 운세 형식과 상관없이 늘 채운다. 응답은 원문에서 다시 만든다
-            timeScores = jsonMapper.writeValueAsString(raw.path("results").get("time_scores") ?: NullNode.instance),
+            timeScores = columns.timeScores,
             text = DailyFortuneText(
                 headline = content.headline,
                 adviceTitle = generated.adviceTitle,
@@ -136,7 +126,7 @@ class DailyFortuneService(
             ),
             calculationEngine = content.calculationEngine,
             resultFormat = ResultFormat.ENGINE_V2,
-            engineResult = jsonMapper.writeValueAsString(stored),
+            engineResult = columns.engineResult,
         )
     }
 
@@ -147,11 +137,10 @@ class DailyFortuneService(
     private fun toView(fortune: DailyFortune, name: (() -> String)? = null): DailyFortuneView = when (fortune.resultFormat) {
         ResultFormat.LLM_V1 -> DailyFortuneView(
             fortune.fortuneDate, Pillar.parse(fortune.dayGanji), ResultFormat.LLM_V1,
-            jsonMapper.readValue<Map<String, Int>>(fortune.timeScores), fortune.text,
+            DailyFortuneJsonCodec.readTimeScores(fortune), fortune.text,
         )
         ResultFormat.ENGINE_V2 -> {
-            val stored = jsonMapper.readValue(checkNotNull(fortune.engineResult), StoredEngineToday::class.java)
-            val today = EngineToday.parse(jsonMapper.writeValueAsString(stored.raw))
+            val analysis = DailyFortuneJsonCodec.readAnalysis(fortune)
             val text = fortune.text
             // 조언 본문은 앞의 근거 문장에 호칭 자리표가 있을 수 있다
             val filled = listOfNotNull(text.headline, text.adviceBody, text.luckyItem, text.luckyColor, text.luckyDirection)
@@ -164,7 +153,7 @@ class DailyFortuneService(
                 fortuneDate = fortune.fortuneDate,
                 dayPillar = Pillar.parse(fortune.dayGanji),
                 resultFormat = ResultFormat.ENGINE_V2,
-                timeScores = EngineTodayScreen.sixParts(today),
+                timeScores = TimeScoreCalculator.calculate(analysis.timeFlow),
                 text = text.copy(
                     headline = FormOfAddress.fill(text.headline, address),
                     adviceBody = checkNotNull(FormOfAddress.fill(text.adviceBody, address)),
@@ -172,7 +161,7 @@ class DailyFortuneService(
                     luckyColor = FormOfAddress.fill(text.luckyColor, address),
                     luckyDirection = FormOfAddress.fill(text.luckyDirection, address),
                 ),
-                engine = EngineTodayScreen.view(today),
+                analysis = analysis,
             )
         }
     }

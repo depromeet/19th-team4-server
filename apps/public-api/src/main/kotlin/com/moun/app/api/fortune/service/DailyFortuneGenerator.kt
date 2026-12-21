@@ -1,5 +1,6 @@
 package com.moun.app.api.fortune.service
 
+import com.moun.app.api.fortune.analysis.DailySajuAnalysis
 import com.moun.app.api.fortune.writer.DailyFortunePrompt
 import com.moun.app.api.fortune.writer.DailyFortuneWriter
 import com.moun.app.api.fortune.writer.GeneratedFortuneText
@@ -7,7 +8,6 @@ import com.moun.app.api.saju.engine.EngineRequests
 import com.moun.app.api.saju.engine.EngineResultException
 import com.moun.app.api.saju.engine.EngineSajuAnalysisProducer
 import com.moun.app.api.saju.engine.EngineVocabulary
-import com.moun.app.client.sajuontology.EngineToday
 import com.moun.app.client.sajuontology.SajuEngineClient
 import com.moun.app.domain.saju.calculation.ganji.Pillar
 import com.moun.app.domain.saju.input.ConcernCategory
@@ -57,7 +57,8 @@ class DailyFortuneGenerator(
             luckyDirection = today.luck?.direction?.let(DIRECTIONS::get),
             luckyItem = sentences.text("good_to_carry.item"),
             generatedText = generatedText,
-            today = today,
+            analysis = DailySajuAnalysis.from(today),
+            rawEngineResponse = today.raw,
             calculationEngine = "engine:$question",
         )
     }
@@ -87,7 +88,9 @@ class DailyFortuneGenerator(
  * @property luckyColor 행운 색(엔진 문장 good_to_carry.color)
  * @property luckyDirection 행운 방향. 엔진 방위 ID를 방위 이름으로 옮긴다. 모르는 방위면 null이다
  * @property luckyItem 지니면 좋은 것(엔진 문장 good_to_carry.item)
- * @property today 엔진 응답. 원문을 저장한다
+ * @property generatedText LLM이 쓴 글
+ * @property analysis 그날의 사주 분석
+ * @property rawEngineResponse 엔진 응답 원문(봉투 전체). 보관만 한다
  * @property calculationEngine 실제 실행한 질문 유형과 판(예: `engine:saju.today@1.1.0`)
  */
 data class DailyFortuneContent(
@@ -97,6 +100,7 @@ data class DailyFortuneContent(
     val luckyDirection: String?,
     val luckyItem: String?,
     val generatedText: GeneratedFortuneText,
-    val today: EngineToday,
+    val analysis: DailySajuAnalysis,
+    val rawEngineResponse: String,
     val calculationEngine: String,
 )
