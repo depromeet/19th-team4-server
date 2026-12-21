@@ -11,6 +11,7 @@ import com.moun.app.api.saju.analysis.dto.PillarsResult
 import com.moun.app.api.saju.analysis.dto.SajuAnalysisResult
 import com.moun.app.api.saju.analysis.dto.YearFlowResult
 import com.moun.app.api.stone.service.StoneMissionService
+import com.moun.app.domain.ReferenceTables
 import com.moun.app.domain.fortune.entity.DailyFortune
 import com.moun.app.domain.fortune.repository.DailyFortuneRepository
 import com.moun.app.domain.member.entity.Member
@@ -127,7 +128,7 @@ class DailyMissionApiTest {
     }
 
     @AfterEach
-    fun cleanup() = DatabaseCleaner(dataSource).clean()
+    fun cleanup() = DatabaseCleaner(dataSource, ReferenceTables.NAMES).clean()
 
     @Test
     fun `home generates one stored mission and concurrent detail keeps one explanation`() {

@@ -11,6 +11,10 @@ sealed interface StoneDetailResponse {
     data class Foundation(
         override val date: LocalDate,
         val content: String,
+        @field:Schema(description = ASSET_NO_DESCRIPTION, example = "23", nullable = true)
+        val assetNo: Int?,
+        @field:Schema(description = ASSET_URL_DESCRIPTION, nullable = true)
+        val assetUrl: String?,
     ) : StoneDetailResponse
 
     data class Mission(
@@ -18,5 +22,9 @@ sealed interface StoneDetailResponse {
         val name: String,
         @field:JsonInclude(JsonInclude.Include.NON_NULL)
         val record: String?,
+        @field:Schema(description = ASSET_NO_DESCRIPTION, example = "47", nullable = true)
+        val assetNo: Int?,
+        @field:Schema(description = ASSET_URL_DESCRIPTION, nullable = true)
+        val assetUrl: String?,
     ) : StoneDetailResponse
 }

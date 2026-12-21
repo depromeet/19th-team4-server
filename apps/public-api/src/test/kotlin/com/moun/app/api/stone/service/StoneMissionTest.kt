@@ -21,6 +21,7 @@ import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @SpringBootTest
 @ImportTestcontainers(MySqlTestContainer::class)
@@ -57,6 +58,7 @@ class StoneMissionTest {
         assertEquals(event.dailyMissionId, restored.dailyMissionId)
         assertEquals(event.date, restored.stoneDate)
         assertEquals(event.element, restored.element)
+        assertTrue(restored.assetNo in 1..107)
         assertNull(restored.stackOrder)
         assertNull(stones.findById(restored.id).orElseThrow().stackedAt)
         val error = assertFailsWith<DomainException> { service.getByDailyMissionId(event.dailyMissionId, 2L) }

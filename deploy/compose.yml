@@ -51,6 +51,7 @@ services:
       KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID}
       KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      STONE_ASSET_BASE_URL: ${STONE_ASSET_BASE_URL:-}
       # 사주 엔진(compose 프로젝트 moun-engine)은 이 프로젝트의 기본 네트워크에 붙어 서비스 이름으로 닿는다
       SAJU_ENGINE_BASE_URL: ${SAJU_ENGINE_BASE_URL:-http://saju-engine:8788}
       # 엔진 클라이언트 구현. 운영 프로필은 stub이면 뜨지 않는다

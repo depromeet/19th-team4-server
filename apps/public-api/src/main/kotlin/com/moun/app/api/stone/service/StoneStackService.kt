@@ -16,6 +16,7 @@ import java.time.LocalDateTime
 class StoneStackService(
     private val stones: StoneRepository,
     private val wishes: WishRepository,
+    private val assetUrls: StoneAssetUrls,
     private val clock: Clock,
 ) {
     @Transactional
@@ -23,7 +24,7 @@ class StoneStackService(
         val stone = stones.findOwnedForUpdate(id, memberId)
             ?: throw DomainException(StoneErrorCode.STONE_NOT_FOUND)
         if (stone.status == StoneStatus.STACKED) {
-            return StoneResponse.from(stone)
+            return StoneResponse.from(stone, assetUrls)
         }
 
         val wish = wishes.findByIdForUpdate(stone.wishId)
@@ -34,6 +35,6 @@ class StoneStackService(
         // MySQL의 일관 읽기 스냅샷은 소원 행을 잠근 뒤 순서를 조회할 때 시작한다.
         val nextOrder = (stones.findMaxStackOrder(stone.wishId) ?: 0) + 1
         stone.stack(nextOrder, LocalDateTime.ofInstant(clock.instant(), BusinessDay.ZONE))
-        return StoneResponse.from(stone)
+        return StoneResponse.from(stone, assetUrls)
     }
 }

@@ -4,6 +4,7 @@ import com.moun.app.domain.stone.entity.Stone
 import com.moun.app.domain.stone.entity.StoneStatus
 import com.moun.app.domain.stone.entity.StoneType
 import jakarta.persistence.LockModeType
+import org.springframework.data.domain.Limit
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
@@ -30,6 +31,17 @@ interface StoneRepository : JpaRepository<Stone, Long> {
         """,
     )
     fun findForWishInStackOrder(wishId: Long, memberId: Long): List<Stone>
+
+    @Query(
+        """
+        select stone.assetNo from Stone stone
+        where stone.wishId = :wishId
+          and stone.type = com.moun.app.domain.stone.entity.StoneType.MISSION
+          and stone.assetNo is not null
+        order by stone.id desc
+        """,
+    )
+    fun findRecentAssetNosByWishId(wishId: Long, limit: Limit): List<Int>
 
     fun countByMemberIdAndStatus(memberId: Long, status: StoneStatus): Long
 

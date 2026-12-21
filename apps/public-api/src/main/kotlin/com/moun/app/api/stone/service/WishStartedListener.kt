@@ -15,6 +15,7 @@ import java.time.LocalDateTime
 @Component
 class WishStartedListener(
     private val stoneRepository: StoneRepository,
+    private val assetPicker: FoundationAssetPicker,
     private val clock: Clock,
 ) {
     @EventListener
@@ -25,6 +26,15 @@ class WishStartedListener(
         }
 
         val placedAt = LocalDateTime.ofInstant(clock.instant(), BusinessDay.ZONE)
-        stoneRepository.save(Stone.foundation(event.wishId, event.memberId, event.element, event.date, placedAt))
+        stoneRepository.save(
+            Stone.foundation(
+                wishId = event.wishId,
+                memberId = event.memberId,
+                element = event.element,
+                assetNo = assetPicker.pick(event.dayStem),
+                date = event.date,
+                placedAt = placedAt,
+            ),
+        )
     }
 }

@@ -11,6 +11,7 @@ import com.moun.app.client.sajuontology.SajuEngineClient
 import com.moun.app.client.sajuontology.StubSajuEngineClient
 import com.moun.app.client.sajuontology.error.EngineFailureException
 import com.moun.app.client.sajuontology.error.EngineUnavailableException
+import com.moun.app.domain.ReferenceTables
 import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.fortune.entity.DailyFortune
 import com.moun.app.domain.fortune.repository.DailyFortuneRepository
@@ -87,7 +88,7 @@ class EngineModeApiTest {
     fun tearDown() {
         engine.reset()
         llm.calls.set(0)
-        DatabaseCleaner(dataSource).clean()
+        DatabaseCleaner(dataSource, ReferenceTables.NAMES).clean()
     }
 
     @Test

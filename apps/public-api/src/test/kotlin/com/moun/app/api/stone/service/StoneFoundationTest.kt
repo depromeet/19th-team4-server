@@ -24,6 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @SpringBootTest
 @ImportTestcontainers(MySqlTestContainer::class)
@@ -48,11 +49,11 @@ class StoneFoundationTest {
     fun `이벤트 발행 직후 본인의 주춧돌을 조회할 수 있고 재발행해도 돌이 하나다`() {
         val owner = members.save(Member())
         val other = members.save(Member())
-        val event = WishStarted(1L, owner.id, "WOOD", date)
+        val event = WishStarted(1L, owner.id, "WOOD", date, "EUL")
 
         publisher.publishEvent(event)
         val foundation = stoneService.getFoundation(event.wishId, owner.id)
-        publisher.publishEvent(WishStarted(event.wishId, owner.id, "FIRE", date.plusDays(1)))
+        publisher.publishEvent(WishStarted(event.wishId, owner.id, "FIRE", date.plusDays(1), "GAP"))
 
         assertEquals(foundation, stoneService.getFoundation(event.wishId, owner.id))
         assertEquals(event.wishId, foundation.wishId)
@@ -60,6 +61,8 @@ class StoneFoundationTest {
         assertEquals(StoneStatus.STACKED, foundation.status)
         assertEquals(0, foundation.stackOrder)
         assertEquals("WOOD", foundation.element)
+        assertTrue(foundation.assetNo in 11..20)
+        assertNull(foundation.assetUrl)
         assertEquals(date, foundation.stoneDate)
 
         val stone = stones.findById(foundation.id).orElseThrow()
@@ -81,9 +84,9 @@ class StoneFoundationTest {
                 val second = members.save(Member())
                 publisherWriteId = second.id
 
-                publisher.publishEvent(WishStarted(2L, first.id, "WOOD", date))
+                publisher.publishEvent(WishStarted(2L, first.id, "WOOD", date, "GAP"))
                 foundationId = stoneService.getFoundation(2L, first.id).id
-                publisher.publishEvent(WishStarted(2L, second.id, "FIRE", date))
+                publisher.publishEvent(WishStarted(2L, second.id, "FIRE", date, "BYEONG"))
             }
         }
 
@@ -94,7 +97,7 @@ class StoneFoundationTest {
     @Test
     fun `트랜잭션 밖에서 주춧돌 이벤트를 발행할 수 없다`() {
         assertFailsWith<IllegalTransactionStateException> {
-            publisher.publishEvent(WishStarted(3L, 1L, "WOOD", date))
+            publisher.publishEvent(WishStarted(3L, 1L, "WOOD", date, "GAP"))
         }
     }
 

@@ -3,10 +3,12 @@ package com.moun.app.api.wish.service
 import com.moun.app.api.saju.profile.service.SajuProfileReader
 import com.moun.app.api.saju.profile.service.SajuProfileView
 import com.moun.app.api.wish.config.WishProperties
+import com.moun.app.domain.ReferenceTables
 import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.member.entity.Member
 import com.moun.app.domain.member.repository.MemberRepository
 import com.moun.app.domain.saju.calculation.ganji.FiveElement
+import com.moun.app.domain.saju.calculation.ganji.HeavenlyStem
 import com.moun.app.domain.saju.error.SajuErrorCode
 import com.moun.app.domain.wish.entity.Wish
 import com.moun.app.domain.wish.error.WishErrorCode
@@ -61,7 +63,7 @@ class WishServiceTest {
 
     @AfterEach
     fun clean() {
-        DatabaseCleaner(dataSource).clean()
+        DatabaseCleaner(dataSource, ReferenceTables.NAMES).clean()
         listener.events.clear()
         listener.failure = null
     }
@@ -83,7 +85,7 @@ class WishServiceTest {
         }.errorCode)
         assertEquals(wish, service.findActive(member.id))
         assertNull(service.findActive(other.id))
-        assertEquals(listOf(WishStarted(wish.id, member.id, "WOOD", wish.startedOn)), listener.events)
+        assertEquals(listOf(WishStarted(wish.id, member.id, "WOOD", wish.startedOn, "IM")), listener.events)
         assertEquals(WishErrorCode.WISH_ALREADY_EXISTS, assertThrows<DomainException> {
             service.start(member.id, "일찍 자기")
         }.errorCode)
@@ -177,6 +179,7 @@ class WishServiceTest {
     private fun reader(): SajuProfileReader {
         val profile = mockk<SajuProfileView>()
         every { profile.foundationElement } returns FiveElement.WOOD
+        every { profile.calculation.pillars.day.stem } returns HeavenlyStem.IM
         return mockk<SajuProfileReader>().also {
             every { it.requireByMemberId(any()) } returns profile
         }

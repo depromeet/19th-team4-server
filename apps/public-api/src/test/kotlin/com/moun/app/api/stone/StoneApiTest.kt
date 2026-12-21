@@ -3,8 +3,10 @@ package com.moun.app.api.stone
 import com.moun.app.api.auth.service.AccessTokenIssuer
 import com.moun.app.api.stone.service.StoneMissionService
 import com.moun.app.api.stone.service.StoneQueryService
+import com.moun.app.domain.ReferenceTables
 import com.moun.app.domain.mission.event.DailyMissionCompleted
 import com.moun.app.domain.stone.entity.StoneStatus
+import com.moun.app.domain.stone.entity.StoneType
 import com.moun.app.domain.wish.event.WishStarted
 import com.moun.app.support.testsupport.db.DatabaseCleaner
 import com.moun.app.support.testsupport.db.MySqlTestContainer
@@ -31,6 +33,8 @@ import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ImportTestcontainers(MySqlTestContainer::class)
@@ -68,7 +72,7 @@ class StoneApiTest {
     fun setUp() = startWish(wish, owner)
 
     @AfterEach
-    fun tearDown() = DatabaseCleaner(dataSource).clean()
+    fun tearDown() = DatabaseCleaner(dataSource, ReferenceTables.NAMES).clean()
 
     @Test
     fun `두 미션돌을 동시에 쌓아도 순서가 다르고 재요청은 같은 돌을 반환한다`() {
@@ -121,13 +125,37 @@ class StoneApiTest {
         assertEquals(1L, queries.countStacked(2L))
 
         val foundationDetail = call("GET", "/stones/$foundation", 200)["data"]
-        assertEquals(json.readTree("""{"date":"$day","content":"행복하기"}"""), foundationDetail)
+        val foundationAssetNo = tower.single { it.id == foundation }.assetNo
+        assertEquals(
+            json.readTree("""{"date":"$day","content":"행복하기","assetNo":$foundationAssetNo,"assetUrl":null}"""),
+            foundationDetail,
+        )
         val recorded = call("GET", "/stones/$first", 200)["data"]
-        assertEquals(json.readTree("""{"date":"$day","name":"산책하기","record":"한 바퀴"}"""), recorded)
+        val firstAssetNo = tower.single { it.id == first }.assetNo
+        assertEquals(
+            json.readTree("""{"date":"$day","name":"산책하기","record":"한 바퀴","assetNo":$firstAssetNo,"assetUrl":null}"""),
+            recorded,
+        )
         val unrecorded = call("GET", "/stones/$second", 200)["data"]
         assertEquals(day.plusDays(1).toString(), unrecorded["date"].asString())
         assertEquals("산책하기", unrecorded["name"].asString())
         assertFalse(unrecorded.has("record"))
+    }
+
+    @Test
+    fun `최근 미션돌끼리는 이미지 번호가 겹치지 않고 주춧돌은 일간의 번호를 받는다`() {
+        val granted = (1L..5L).map { grant(it, day.plusDays(it)) }
+        val stacked = call("POST", "/stones/${granted.first()}/stack", 200)["data"]
+        assertTrue(stacked.has("assetNo"))
+        assertTrue(stacked.has("assetUrl"))
+        assertTrue(stacked["assetUrl"].isNull)
+
+        val tower = queries.listForWish(wish, owner)
+        assertTrue(tower.single { it.type == StoneType.FOUNDATION }.assetNo in 1..10)
+        val missionAssets = tower.filter { it.type == StoneType.MISSION }.map { it.assetNo }
+        assertEquals(5, missionAssets.toSet().size)
+        assertTrue(missionAssets.all { it in 1..107 })
+        assertEquals(stacked["assetNo"].asInt(), tower.single { it.id == granted.first() }.assetNo)
     }
 
     private fun startWish(wishId: Long, memberId: Long) {
@@ -139,7 +167,7 @@ class StoneApiTest {
                 """.trimIndent(),
                 wishId, memberId, day,
             )
-            events.publishEvent(WishStarted(wishId, memberId, "WOOD", day))
+            events.publishEvent(WishStarted(wishId, memberId, "WOOD", day, "GAP"))
         }
     }
 
