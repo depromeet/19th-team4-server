@@ -33,7 +33,7 @@ class AiConfigTest {
             .bind(AnthropicChatProperties.CONFIG_PREFIX, AnthropicChatProperties::class.java)
             .get()
 
-        assertEquals("claude-opus-5-5", properties.model)
+        assertEquals("claude-sonnet-5-6", properties.model)
         assertEquals(8000, properties.maxTokens)
         assertEquals("low", properties.toOptions().outputConfig!!.effort().orElseThrow().asString())
     }
