@@ -158,7 +158,7 @@ jobs:
           if [[ -z "$ANTHROPIC_API_KEY" ]]; then
             echo "::warning::ANTHROPIC_API_KEY가 비어 있어 LLM 호출이 실패합니다"
           fi
-          # 미션돌 이미지를 올리고 CloudFront를 붙이기 전에도 배포할 수 있게 비어 있으면 경고만 한다. 비어 있으면 assetUrl이 null이다
+          # 돌 이미지를 올리고 CloudFront를 붙이기 전에도 배포할 수 있게 비어 있으면 경고만 한다. 비어 있으면 assetUrl이 null이다
           if [[ -n "$STONE_ASSET_BASE_URL" && ( "$STONE_ASSET_BASE_URL" != https://* || "$STONE_ASSET_BASE_URL" == *"'"* ) ]]; then
             echo "::error::STONE_ASSET_BASE_URL은 https://로 시작해야 하고 작은따옴표를 넣을 수 없습니다"
             exit 1

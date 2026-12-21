@@ -1,5 +1,5 @@
--- 미션돌 이미지 에셋 번호(1~N). 주춧돌 이미지는 프론트가 사주로 정해 들고 있어 서버가 번호를 두지 않는다.
--- NULL을 허용해 이전 버전 앱으로 되돌려도 돌을 만들 수 있게 한다. 지금 앱은 미션돌에 항상 값을 넣는다
+-- 돌 이미지 에셋 번호(1부터). 여기서는 미션돌만 번호를 갖고, 주춧돌 번호는 V202612200400에서 허용한다.
+-- NULL을 허용해 이전 버전 앱으로 되돌려도 돌을 만들 수 있게 한다. 고를 이미지가 없을 때도 NULL이다
 ALTER TABLE stone
     ADD COLUMN asset_no INT NULL AFTER element;
 
@@ -8,7 +8,7 @@ UPDATE stone
 SET asset_no = MOD(id - 1, 100) + 1
 WHERE type = 'MISSION';
 
--- 상한은 두지 않는다. 이미지 수는 설정값이라 늘어날 수 있다
+-- 상한은 두지 않는다. 있는 번호만 받는 검사는 V202612200440에서 stone_asset 외래 키로 한다
 ALTER TABLE stone
     ADD CONSTRAINT chk_stone_asset_no CHECK (
         asset_no IS NULL OR (type = 'MISSION' AND asset_no >= 1)
