@@ -271,7 +271,8 @@ class EngineModeApiTest {
         val stored = fortunes.findAll().single()
         assertEquals(ResultFormat.ENGINE_V2, stored.resultFormat)
         assertEquals("engine:saju.today@1.1.0", stored.calculationEngine)
-        assertFalse("김하늘" in stored.engineResult!!)
+        assertFalse("김하늘" in stored.engineSnapshot!!)
+        assertFalse("김하늘" in stored.analysis!!)
     }
 
     @Test

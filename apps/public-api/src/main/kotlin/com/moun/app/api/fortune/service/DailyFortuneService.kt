@@ -104,7 +104,7 @@ class DailyFortuneService(
         )
     }
 
-    /** 엔진 원문과 조언 본문은 이름 없이 저장하고, 호칭은 읽을 때 채운다 */
+    /** 분석, 엔진 원문, 조언 본문은 이름 없이 저장하고, 호칭은 읽을 때 채운다 */
     private fun engineFortune(memberId: Long, profile: SajuProfileView, fortuneDate: LocalDate): DailyFortune {
         val content = generator.generate(profile.input.toInput(), profile.concernCategory, fortuneDate, properties.generationTimeout)
         val columns = DailyFortuneJsonCodec.engineColumns(content.analysis, content.rawEngineResponse)
@@ -126,7 +126,8 @@ class DailyFortuneService(
             ),
             calculationEngine = content.calculationEngine,
             resultFormat = ResultFormat.ENGINE_V2,
-            engineResult = columns.engineResult,
+            engineSnapshot = columns.engineSnapshot,
+            analysis = columns.analysis,
         )
     }
 

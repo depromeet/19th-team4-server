@@ -1,0 +1,259 @@
+{
+  "version" : {
+    "question" : "saju.today@1.1.0",
+    "knowledgeBaseVersion" : "development-2bba41a6213f",
+    "structureHash" : "991dab08e25d365b03aa770f2e0dd31046d22158eaee18c98c3977b8fbb70ad8",
+    "assetHash" : "55d98ff82100",
+    "wongukFormat" : "four-pillars"
+  },
+  "dayPillar" : {
+    "stem" : {
+      "character" : {
+        "id" : "ganji:cheongan/gye",
+        "label" : "계"
+      },
+      "element" : "WATER",
+      "sipsin" : {
+        "id" : "saju:sipsin/pyeonin",
+        "label" : "편인"
+      },
+      "effect" : "favorable"
+    },
+    "branch" : {
+      "character" : {
+        "id" : "ganji:jiji/mi",
+        "label" : "미"
+      },
+      "element" : "EARTH",
+      "sipsin" : {
+        "id" : "saju:sipsin/pyeonjae",
+        "label" : "편재"
+      },
+      "effect" : "less-favorable"
+    }
+  },
+  "timeFlow" : {
+    "dayBaseScore" : 84,
+    "sijin" : [ {
+      "branch" : {
+        "id" : "ganji:jiji/ja",
+        "label" : "자"
+      },
+      "start" : "23:30",
+      "end" : "01:30",
+      "element" : "WATER",
+      "score" : 89
+    }, {
+      "branch" : {
+        "id" : "ganji:jiji/chuk",
+        "label" : "축"
+      },
+      "start" : "01:30",
+      "end" : "03:30",
+      "element" : "EARTH",
+      "score" : 79
+    }, {
+      "branch" : {
+        "id" : "ganji:jiji/in",
+        "label" : "인"
+      },
+      "start" : "03:30",
+      "end" : "05:30",
+      "element" : "WOOD",
+      "score" : 89
+    }, {
+      "branch" : {
+        "id" : "ganji:jiji/myo",
+        "label" : "묘"
+      },
+      "start" : "05:30",
+      "end" : "07:30",
+      "element" : "WOOD",
+      "score" : 89
+    }, {
+      "branch" : {
+        "id" : "ganji:jiji/jin",
+        "label" : "진"
+      },
+      "start" : "07:30",
+      "end" : "09:30",
+      "element" : "EARTH",
+      "score" : 79
+    }, {
+      "branch" : {
+        "id" : "ganji:jiji/sa",
+        "label" : "사"
+      },
+      "start" : "09:30",
+      "end" : "11:30",
+      "element" : "FIRE",
+      "score" : 79
+    }, {
+      "branch" : {
+        "id" : "ganji:jiji/o",
+        "label" : "오"
+      },
+      "start" : "11:30",
+      "end" : "13:30",
+      "element" : "FIRE",
+      "score" : 79
+    }, {
+      "branch" : {
+        "id" : "ganji:jiji/mi",
+        "label" : "미"
+      },
+      "start" : "13:30",
+      "end" : "15:30",
+      "element" : "EARTH",
+      "score" : 79
+    }, {
+      "branch" : {
+        "id" : "ganji:jiji/sin",
+        "label" : "신"
+      },
+      "start" : "15:30",
+      "end" : "17:30",
+      "element" : "METAL",
+      "score" : 79
+    }, {
+      "branch" : {
+        "id" : "ganji:jiji/yu",
+        "label" : "유"
+      },
+      "start" : "17:30",
+      "end" : "19:30",
+      "element" : "METAL",
+      "score" : 79
+    }, {
+      "branch" : {
+        "id" : "ganji:jiji/sul",
+        "label" : "술"
+      },
+      "start" : "19:30",
+      "end" : "21:30",
+      "element" : "EARTH",
+      "score" : 79
+    }, {
+      "branch" : {
+        "id" : "ganji:jiji/hae",
+        "label" : "해"
+      },
+      "start" : "21:30",
+      "end" : "23:30",
+      "element" : "WATER",
+      "score" : 89
+    } ],
+    "dayParts" : [ {
+      "id" : "dawn",
+      "sijin" : [ {
+        "id" : "ganji:jiji/chuk",
+        "label" : "축"
+      }, {
+        "id" : "ganji:jiji/in",
+        "label" : "인"
+      } ],
+      "start" : "01:30",
+      "end" : "05:30",
+      "score" : 84
+    }, {
+      "id" : "morning",
+      "sijin" : [ {
+        "id" : "ganji:jiji/myo",
+        "label" : "묘"
+      }, {
+        "id" : "ganji:jiji/jin",
+        "label" : "진"
+      } ],
+      "start" : "05:30",
+      "end" : "09:30",
+      "score" : 84
+    }, {
+      "id" : "daytime",
+      "sijin" : [ {
+        "id" : "ganji:jiji/sa",
+        "label" : "사"
+      }, {
+        "id" : "ganji:jiji/o",
+        "label" : "오"
+      }, {
+        "id" : "ganji:jiji/mi",
+        "label" : "미"
+      } ],
+      "start" : "09:30",
+      "end" : "15:30",
+      "score" : 79
+    }, {
+      "id" : "evening",
+      "sijin" : [ {
+        "id" : "ganji:jiji/sin",
+        "label" : "신"
+      }, {
+        "id" : "ganji:jiji/yu",
+        "label" : "유"
+      }, {
+        "id" : "ganji:jiji/sul",
+        "label" : "술"
+      } ],
+      "start" : "15:30",
+      "end" : "21:30",
+      "score" : 79
+    }, {
+      "id" : "night",
+      "sijin" : [ {
+        "id" : "ganji:jiji/hae",
+        "label" : "해"
+      }, {
+        "id" : "ganji:jiji/ja",
+        "label" : "자"
+      } ],
+      "start" : "21:30",
+      "end" : "01:30",
+      "score" : 89
+    } ]
+  },
+  "luck" : {
+    "element" : "WATER",
+    "direction" : "north"
+  },
+  "goodToCarry" : {
+    "element" : "WATER",
+    "item" : "notebook"
+  },
+  "missionKey" : {
+    "energy" : "WATER",
+    "dayTendency" : "active"
+  },
+  "notices" : [ ],
+  "onHold" : [ ],
+  "materials" : [ {
+    "id" : "iljin.cheongan",
+    "effect" : "favorable",
+    "plainMeaning" : "남들과 다른 관점으로 문제를 바라보는 기운이에요",
+    "reasons" : [ "오늘 날짜의 글자 하나가 좋게 작용해요", "직장과 일에서 오늘 하늘 글자가 좋게 작용해요" ],
+    "sentence" : null
+  }, {
+    "id" : "iljin.jiji",
+    "effect" : "less-favorable",
+    "plainMeaning" : "여러 사람을 만나고 바쁘게 움직이는 기운을 뜻해요",
+    "reasons" : [ "오늘 날짜의 글자 하나가 덜 좋게 작용해요" ],
+    "sentence" : null
+  }, {
+    "id" : "day-energy",
+    "effect" : "favorable",
+    "plainMeaning" : "오늘 글자가 좋게 작용해서 물 기운을 그대로 써요",
+    "reasons" : [ ],
+    "sentence" : null
+  }, {
+    "id" : "mission-energy",
+    "effect" : "neutral",
+    "plainMeaning" : "필요한 물 기운을 일상 행동으로 챙기려고 골랐어요",
+    "reasons" : [ "바깥으로 나서고 직접 행동하는 쪽으로 골랐어요" ],
+    "sentence" : null
+  }, {
+    "id" : "headline",
+    "effect" : "favorable",
+    "plainMeaning" : null,
+    "reasons" : [ ],
+    "sentence" : "방해받지 않고 나만의 작업에 집중하기 좋아요"
+  } ]
+}
