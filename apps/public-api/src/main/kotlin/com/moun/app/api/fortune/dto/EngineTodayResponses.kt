@@ -33,7 +33,7 @@ data class EngineSijinScore(
     @field:Schema(example = "23:30") val start: String?,
     @field:Schema(example = "01:30") val end: String?,
     @field:Schema(nullable = true) val element: FiveElement?,
-    @field:Schema(description = "50~100. 정해지지 않으면 null", nullable = true) val score: Int?,
+    @field:Schema(description = "0~100. 정해지지 않으면 null", nullable = true) val score: Int?,
 ) {
     companion object {
         fun from(sijin: DailySajuAnalysis.SijinScore) = EngineSijinScore(
