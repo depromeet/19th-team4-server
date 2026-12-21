@@ -1,34 +1,36 @@
-package com.moun.app.api.saju.engine
+package com.moun.app.api.fortune.service
 
-import com.moun.app.api.saju.calculation.llm.Answer
-import com.moun.app.api.saju.calculation.llm.withOneRetry
+import com.moun.app.api.fortune.writer.DailyFortunePrompt
+import com.moun.app.api.fortune.writer.DailyFortuneWriter
+import com.moun.app.api.fortune.writer.GeneratedFortuneText
+import com.moun.app.api.saju.engine.EngineRequests
+import com.moun.app.api.saju.engine.EngineResultException
+import com.moun.app.api.saju.engine.EngineSajuAnalysisProducer
+import com.moun.app.api.saju.engine.EngineVocabulary
 import com.moun.app.client.sajuontology.EngineToday
 import com.moun.app.client.sajuontology.SajuEngineClient
 import com.moun.app.domain.saju.calculation.ganji.Pillar
 import com.moun.app.domain.saju.input.ConcernCategory
 import com.moun.app.domain.saju.input.SajuInput
-import com.moun.app.infra.ai.LlmClient
-import com.moun.app.infra.ai.LlmRequest
 import com.moun.app.infra.ai.LlmTimeoutException
-import com.moun.app.infra.ai.generate
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import java.time.Duration
 import java.time.LocalDate
 
 /**
- * 사주 엔진의 오늘(saju.today)과 LLM 조언으로 오늘의 운세를 만든다.
+ * 사주 엔진의 오늘(saju.today)과 LLM이 쓴 글([DailyFortuneWriter])로 오늘의 운세를 만든다.
  *
  * llm 설정에서도 빈이 뜬다. 엔진 분석만 있는 회원의 운세는 LLM 경로에 필요한 기둥이 없어 엔진으로 만든다.
  * 엔진 호출과 LLM 호출을 합쳐 [timeout] 안에 끝낸다. LLM이 실패하면 함께 실패로 본다(조언이 빈 하루를 저장하지 않는다).
  * 엔진 예외는 그대로 던진다. 잠시 응답하지 못한 경우를 어떻게 답할지는 부르는 쪽이 정한다.
  */
 @Component
-class EngineDailyFortuneProducer(
+class DailyFortuneGenerator(
     private val client: SajuEngineClient,
-    private val llmClient: LlmClient,
+    private val writer: DailyFortuneWriter,
 ) {
-    fun produce(input: SajuInput, concern: ConcernCategory?, date: LocalDate, timeout: Duration): EngineDailyFortune {
+    fun generate(input: SajuInput, concern: ConcernCategory?, date: LocalDate, timeout: Duration): DailyFortuneContent {
         val started = System.nanoTime()
         // 엔진은 오늘에 분야가 꼭 있어야 한다. 분야가 없는 예전 회원은 기본 분야로 묻는다(분야는 지니면 좋은 것의 장면만 바꾼다)
         val today = client.today(EngineRequests.today(input, date, concern ?: DEFAULT_CONCERN))
@@ -43,22 +45,17 @@ class EngineDailyFortuneProducer(
         }
 
         val remaining = timeout.minusNanos(System.nanoTime() - started)
-        if (remaining <= Duration.ZERO) throw LlmTimeoutException(EngineAdvicePrompt.PURPOSE, timeout)
-        val user = EngineAdvicePrompt.user(today.materials)
-        val advice = withOneRetry(EngineAdvicePrompt.PURPOSE, remaining) { left ->
-            val answer: EngineAdviceAnswer = llmClient.generate(LlmRequest(EngineAdvicePrompt.PURPOSE, EngineAdvicePrompt.SYSTEM, user, left))
-            val advice = answer.trimmed()
-            if (advice.isValid()) Answer.Valid(advice) else Answer.Invalid("조언 길이")
-        }
+        if (remaining <= Duration.ZERO) throw LlmTimeoutException(DailyFortunePrompt.PURPOSE, timeout)
+        val generatedText = writer.write(today.materials, remaining)
 
         val sentences = today.sentences
-        return EngineDailyFortune(
+        return DailyFortuneContent(
             dayPillar = dayPillar,
             headline = sentences.text("headline"),
             luckyColor = sentences.text("good_to_carry.color"),
             luckyDirection = today.luck?.direction?.let(DIRECTIONS::get),
             luckyItem = sentences.text("good_to_carry.item"),
-            advice = advice,
+            generatedText = generatedText,
             today = today,
             calculationEngine = "engine:$question",
         )
@@ -76,12 +73,12 @@ class EngineDailyFortuneProducer(
             "center" to "가운데",
         )
 
-        val log = LoggerFactory.getLogger(EngineDailyFortuneProducer::class.java)
+        val log = LoggerFactory.getLogger(DailyFortuneGenerator::class.java)
     }
 }
 
 /**
- * 엔진으로 만든 오늘의 운세.
+ * 새로 만든 오늘의 운세 내용. 아직 저장하지 않았다.
  *
  * 엔진 문장은 확정된 장만 오고 초고면 null이다. null을 빈 문자열로 채우지 않는다.
  *
@@ -92,13 +89,13 @@ class EngineDailyFortuneProducer(
  * @property today 엔진 응답. 원문을 저장한다
  * @property calculationEngine 실제 실행한 질문 유형과 판(예: `engine:saju.today@1.1.0`)
  */
-data class EngineDailyFortune(
+data class DailyFortuneContent(
     val dayPillar: Pillar,
     val headline: String?,
     val luckyColor: String?,
     val luckyDirection: String?,
     val luckyItem: String?,
-    val advice: EngineAdvice,
+    val generatedText: GeneratedFortuneText,
     val today: EngineToday,
     val calculationEngine: String,
 )

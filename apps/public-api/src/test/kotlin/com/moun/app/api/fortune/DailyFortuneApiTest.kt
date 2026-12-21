@@ -12,8 +12,8 @@ import com.moun.app.api.saju.analysis.dto.YearFlowResult
 import com.moun.app.api.saju.analysis.service.StoredAnalysisResult
 import com.moun.app.api.saju.analysis.service.StoredEngineAnalysis
 import com.moun.app.client.sajuontology.EngineReport
-import com.moun.app.api.saju.engine.EngineAdviceAnswer
-import com.moun.app.api.saju.engine.EngineAdvicePrompt
+import com.moun.app.api.fortune.writer.DailyFortuneDraft
+import com.moun.app.api.fortune.writer.DailyFortunePrompt
 import com.moun.app.client.sajuontology.FakeEngine
 import com.moun.app.api.saju.profile.service.SajuProfileView
 import com.moun.app.domain.ReferenceTables
@@ -347,8 +347,8 @@ class DailyFortuneApiTest {
                 check(it.await(10, TimeUnit.SECONDS)) { "경쟁 요청이 생성에 진입하지 않았습니다." }
             }
             if (timeoutFirst && call == 1) throw LlmTimeoutException(request.purpose, request.timeout)
-            if (request.purpose == EngineAdvicePrompt.PURPOSE) {
-                return responseType.cast(EngineAdviceAnswer("엔진 조언 $call", "천천히 정리해 보세요.", "정리", "서두르기"))
+            if (request.purpose == DailyFortunePrompt.PURPOSE) {
+                return responseType.cast(DailyFortuneDraft("엔진 조언 $call", "천천히 정리해 보세요.", "정리", "서두르기"))
             }
             return responseType.cast(dailyFlowAnswer("운세 $call"))
         }

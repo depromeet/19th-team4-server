@@ -14,7 +14,7 @@ internal sealed interface Answer<out T> {
     data class Invalid(val reason: String) : Answer<Nothing>
 }
 
-private val log = LoggerFactory.getLogger("com.moun.app.api.saju.calculation.llm.OneRetry")
+private val log = LoggerFactory.getLogger("com.moun.app.api.saju.calculation.llm.Retry")
 
 /**
  * LLM을 부르고, 답을 쓸 수 없으면 한 번 다시 부른다. 두 번 다 쓸 수 없으면 [SajuCalculationException].
