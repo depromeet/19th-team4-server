@@ -8,11 +8,11 @@ import kotlin.test.assertNull
 
 class StoneAssetUrlsTest {
     private val catalog = catalogOf(
-        listOf(missionAsset(47), missionAsset(48, active = false), foundationAsset(23, "BYEONG")),
+        listOf(missionAsset(47), missionAsset(48, pickable = false), foundationAsset(23, "BYEONG")),
     )
 
     @Test
-    fun `목록의 이미지 경로 앞에 주소를 붙이고 꺼진 이미지도 URL을 준다`() {
+    fun `목록의 이미지 경로 앞에 주소를 붙이고 고를 수 없게 한 이미지도 URL을 준다`() {
         val urls = StoneAssetUrls(StoneAssetProperties(baseUrl = "https://assets.example/"), catalog)
 
         assertEquals("https://assets.example/stones/mission/v1/47.webp", urls.of(StoneType.MISSION, 47))
@@ -38,7 +38,7 @@ class StoneAssetUrlsTest {
 
         assertEquals(0, loads)
         repeat(3) { urls.of(StoneType.MISSION, 1) }
-        catalog.activeMissionNos()
+        catalog.pickableMissionNos()
         assertEquals(1, loads)
     }
 }

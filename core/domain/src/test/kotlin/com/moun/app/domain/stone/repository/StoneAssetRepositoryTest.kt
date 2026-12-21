@@ -32,7 +32,7 @@ class StoneAssetRepositoryTest {
 
         assertEquals((1..107).toList(), missions.map { it.assetNo })
         assertEquals((1..107).map { "stones/mission/v1/$it.webp" }, missions.map { it.imagePath })
-        assertTrue(missions.all { it.dayStem == null && it.isActive })
+        assertTrue(missions.all { it.dayStem == null && it.isPickable })
     }
 
     @Test
@@ -42,7 +42,7 @@ class StoneAssetRepositoryTest {
         assertEquals((1..100).toList(), foundations.map { it.assetNo })
         assertEquals(HeavenlyStem.entries.flatMap { stem -> List(10) { stem.name } }, foundations.map { it.dayStem })
         assertEquals((1..100).map { "stones/foundation/v1/$it.webp" }, foundations.map { it.imagePath })
-        assertTrue(foundations.all { it.isActive })
+        assertTrue(foundations.all { it.isPickable })
     }
 
     @Test

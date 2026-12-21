@@ -8,8 +8,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DefaultMissionAssetPickerTest {
-    private fun picker(count: Int = 107, seed: Int = 7, inactive: Set<Int> = emptySet()) = DefaultMissionAssetPicker(
-        catalogOf((1..count).map { missionAsset(it, active = it !in inactive) }),
+    private fun picker(count: Int = 107, seed: Int = 7, unpickable: Set<Int> = emptySet()) = DefaultMissionAssetPicker(
+        catalogOf((1..count).map { missionAsset(it, pickable = it !in unpickable) }),
         Random(seed),
     )
 
@@ -42,10 +42,10 @@ class DefaultMissionAssetPickerTest {
     }
 
     @Test
-    fun `꺼진 이미지는 고르지 않고 고를 이미지가 없으면 null이다`() {
-        val picker = picker(count = 5, inactive = setOf(2, 4))
+    fun `고를 수 없게 한 이미지는 고르지 않고 고를 이미지가 없으면 null이다`() {
+        val picker = picker(count = 5, unpickable = setOf(2, 4))
         assertEquals(setOf(1, 3, 5), List(200) { picker.pick(emptyList()) }.toSet())
-        assertNull(picker(count = 2, inactive = setOf(1, 2)).pick(emptyList()))
+        assertNull(picker(count = 2, unpickable = setOf(1, 2)).pick(emptyList()))
         assertNull(DefaultMissionAssetPicker(catalogOf(emptyList()), Random(1)).pick(emptyList()))
     }
 }

@@ -2,14 +2,15 @@
 -- 주소(도메인)는 설정(stone.asset.base-url)에 두고 여기에는 경로만 둔다. 도메인이 바뀌어도 이 표는 그대로다
 CREATE TABLE stone_asset
 (
-    id         BIGINT       NOT NULL AUTO_INCREMENT,
-    type       VARCHAR(20)  NOT NULL,
-    asset_no   INT          NOT NULL,
-    day_stem   VARCHAR(20)  NULL,
-    image_path VARCHAR(255) NOT NULL,
-    is_active  BOOLEAN      NOT NULL,
-    created_at DATETIME(6)  NOT NULL,
-    updated_at DATETIME(6)  NOT NULL,
+    id          BIGINT       NOT NULL AUTO_INCREMENT,
+    type        VARCHAR(20)  NOT NULL,
+    asset_no    INT          NOT NULL,
+    day_stem    VARCHAR(20)  NULL,
+    image_path  VARCHAR(255) NOT NULL,
+    -- 새 돌에 이 번호를 고를 수 있는지. 꺼도 이미 이 번호를 받은 돌은 같은 이미지를 보여 준다(숨김이나 삭제가 아니다)
+    is_pickable BOOLEAN      NOT NULL,
+    created_at  DATETIME(6)  NOT NULL,
+    updated_at  DATETIME(6)  NOT NULL,
     PRIMARY KEY (id),
     CONSTRAINT uk_stone_asset_type_no UNIQUE (type, asset_no),
     CONSTRAINT uk_stone_asset_image_path UNIQUE (image_path),
@@ -22,7 +23,7 @@ CREATE TABLE stone_asset
 );
 
 -- 미션돌 1~107, 주춧돌은 일간마다 10장씩 갑 1~10, 을 11~20, …, 계 91~100
-INSERT INTO stone_asset (type, asset_no, day_stem, image_path, is_active, created_at, updated_at)
+INSERT INTO stone_asset (type, asset_no, day_stem, image_path, is_pickable, created_at, updated_at)
 VALUES
     ('MISSION', 1, NULL, 'stones/mission/v1/1.webp', TRUE, NOW(6), NOW(6)),
     ('MISSION', 2, NULL, 'stones/mission/v1/2.webp', TRUE, NOW(6), NOW(6)),

@@ -29,9 +29,9 @@ class DefaultFoundationAssetPickerTest {
     }
 
     @Test
-    fun `꺼진 이미지는 고르지 않는다`() {
+    fun `고를 수 없게 한 이미지는 고르지 않는다`() {
         val picker = DefaultFoundationAssetPicker(
-            catalogOf(listOf(foundationAsset(1, "GAP", active = false), foundationAsset(2, "GAP"))),
+            catalogOf(listOf(foundationAsset(1, "GAP", pickable = false), foundationAsset(2, "GAP"))),
             Random(1),
         )
         assertEquals(setOf(2), List(50) { picker.pick("GAP") }.toSet())
