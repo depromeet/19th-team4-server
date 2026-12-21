@@ -77,6 +77,36 @@ class GeneratedTextCheckerTest {
     }
 
     @Test
+    fun `금지어를 보지 않는 조각은 다른 검사를 그대로 한다`() {
+        val sajuRule = GeneratedTextRule(6, 20, checksProhibitedTerms = false)
+
+        assertNull(checker.check(filler(8) + "금칙", sajuRule))
+        assertEquals(Reason.EMPTY, checker.check("  ", sajuRule)?.reason)
+        assertEquals(Reason.LENGTH, checker.check(filler(5), sajuRule)?.reason)
+        listOf("test", "[가]", "{가}", "「가」", "٣", "日").forEach { text ->
+            assertEquals(Reason.CHARACTER, checker.check(filler(8) + text, sajuRule)?.reason, text)
+        }
+        // 떨어져도 다시 묻는 블록에 걸린 낱말이 실리지 않는다
+        assertEquals(GeneratedTextRejection(Reason.LENGTH, countedLength = 21), checker.check(filler(19) + "금칙", sajuRule))
+    }
+
+    @Test
+    fun `꼭 들어갈 낱말이 하나라도 빠지면 떨어지고 빠진 낱말을 함께 준다`() {
+        val required = listOf("시험", "나나")
+
+        assertNull(checker.check(filler(8) + "나나", rule, required))
+        assertEquals(
+            GeneratedTextRejection(Reason.MISSING_TERM, countedLength = 8, missingTerms = listOf("나나")),
+            checker.check(filler(8), rule, required),
+        )
+        assertEquals(required, checker.check("", rule, required)?.missingTerms)
+        // 글자 다음, 금지어 앞에서 본다
+        assertEquals(Reason.CHARACTER, checker.check(filler(8) + "日", rule, required)?.reason)
+        assertEquals(Reason.MISSING_TERM, checker.check(filler(8) + "금칙", rule, required)?.reason)
+        assertEquals(Reason.PROHIBITED_TERM, checker.check(filler(8) + "나나 금칙", rule, required)?.reason)
+    }
+
+    @Test
     fun `창구가 바뀐 목록을 주면 검사가 새 목록을 따른다`() {
         var current = policy(listOf("금칙"))
         val changing = GeneratedTextChecker { current }

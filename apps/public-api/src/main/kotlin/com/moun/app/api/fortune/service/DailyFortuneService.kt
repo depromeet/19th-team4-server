@@ -108,7 +108,7 @@ class DailyFortuneService(
         )
     }
 
-    /** 엔진 원문은 이름 없이 저장하고, 호칭은 읽을 때 채운다 */
+    /** 엔진 원문과 조언 본문은 이름 없이 저장하고, 호칭은 읽을 때 채운다 */
     private fun engineFortune(memberId: Long, profile: SajuProfileView, fortuneDate: LocalDate): DailyFortune {
         val content = generator.generate(profile.input.toInput(), profile.concernCategory, fortuneDate, properties.generationTimeout)
         val today = content.today
@@ -153,7 +153,9 @@ class DailyFortuneService(
             val stored = jsonMapper.readValue(checkNotNull(fortune.engineResult), StoredEngineToday::class.java)
             val today = EngineToday.parse(jsonMapper.writeValueAsString(stored.raw))
             val text = fortune.text
-            val address = if (listOfNotNull(text.headline, text.luckyItem, text.luckyColor, text.luckyDirection).any { FormOfAddress.PLACEHOLDER in it }) {
+            // 조언 본문은 앞의 근거 문장에 호칭 자리표가 있을 수 있다
+            val filled = listOfNotNull(text.headline, text.adviceBody, text.luckyItem, text.luckyColor, text.luckyDirection)
+            val address = if (filled.any { FormOfAddress.PLACEHOLDER in it }) {
                 FormOfAddress.of(name?.invoke() ?: profileReader.requireByMemberId(fortune.memberId).name)
             } else {
                 ""
@@ -165,6 +167,7 @@ class DailyFortuneService(
                 timeScores = EngineTodayScreen.sixParts(today),
                 text = text.copy(
                     headline = FormOfAddress.fill(text.headline, address),
+                    adviceBody = checkNotNull(FormOfAddress.fill(text.adviceBody, address)),
                     luckyItem = FormOfAddress.fill(text.luckyItem, address),
                     luckyColor = FormOfAddress.fill(text.luckyColor, address),
                     luckyDirection = FormOfAddress.fill(text.luckyDirection, address),

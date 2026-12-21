@@ -243,6 +243,11 @@ class DailyFortuneApiTest {
         val data = jsonMapper.readTree(response.body())["data"]
         assertEquals("ENGINE_V2", data["resultFormat"].asString())
         assertEquals("차분하게 정리하는 날 1", data["adviceTitle"].asString())
+        // 본문은 근거 문장과 설명 문장을 이은 글이고, 근거 문장의 호칭 자리표는 회원 이름(김하늘)의 호칭으로 채운다
+        assertEquals(
+            "비와 이슬을 닮은 계수의 날이에요. 하늘님에게 잘 맞아서 차분히 정리하기 좋아요. 책상 위를 먼저 치우고 할 일을 세 가지만 적어 보세요.",
+            data["adviceBody"].asString(),
+        )
         assertEquals("방해받지 않고 나만의 작업에 집중하기 좋아요", data["headline"].asString())
         // 행운 방향은 방위 이름만, 행운 색과 지니면 좋은 것은 지니면 좋은 것 문장이다
         assertEquals("북쪽", data["luckyDirection"].asString())
@@ -259,6 +264,11 @@ class DailyFortuneApiTest {
 
         val stored = checkNotNull(fortunes.findByMemberIdAndFortuneDate(member.id, LocalDate.of(2027, 3, 1)))
         assertEquals(ResultFormat.ENGINE_V2, stored.resultFormat)
+        // 저장한 본문은 자리표를 그대로 두고 이름을 넣지 않는다
+        assertEquals(
+            "비와 이슬을 닮은 계수의 날이에요. {form_of_address}에게 잘 맞아서 차분히 정리하기 좋아요. 책상 위를 먼저 치우고 할 일을 세 가지만 적어 보세요.",
+            stored.text.adviceBody,
+        )
         val engineResult = jsonMapper.readTree(stored.engineResult)
         assertEquals("ENGINE_V2", engineResult["format"].asString())
         assertEquals("saju.today@1.1.0", engineResult["version"]["question"].asString())
@@ -351,7 +361,8 @@ class DailyFortuneApiTest {
                 return responseType.cast(
                     DailyFortuneDraft(
                         "차분하게 정리하는 날 $call",
-                        "책상 위를 먼저 치우고 오늘 할 일을 세 가지만 적어 보세요. 끝낸 일은 바로 지워 두는 편이 마음이 가벼워요.",
+                        "비와 이슬을 닮은 계수의 날이에요. {form_of_address}에게 잘 맞아서 차분히 정리하기 좋아요.",
+                        "책상 위를 먼저 치우고 할 일을 세 가지만 적어 보세요.",
                         "할 일 목록 정리하기",
                         "한꺼번에 여러 일 벌이기",
                     ),

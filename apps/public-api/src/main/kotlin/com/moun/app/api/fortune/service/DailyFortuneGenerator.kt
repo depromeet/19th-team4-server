@@ -47,7 +47,7 @@ class DailyFortuneGenerator(
 
         val remaining = timeout.minusNanos(System.nanoTime() - started)
         if (remaining <= Duration.ZERO) throw LlmTimeoutException(DailyFortunePrompt.PURPOSE, timeout)
-        val generatedText = writer.write(today.materials, concernCategory, remaining)
+        val generatedText = writer.write(today.materials, concernCategory, dayPillar.stem, remaining)
 
         val sentences = today.sentences
         return DailyFortuneContent(

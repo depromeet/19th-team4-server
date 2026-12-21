@@ -1,9 +1,11 @@
 package com.moun.app.api.fortune.writer
 
+import com.moun.app.api.saju.analysis.service.FormOfAddress
 import com.moun.app.api.saju.calculation.error.SajuCalculationException
 import com.moun.app.api.saju.calculation.llm.FakeLlmClient
 import com.moun.app.client.sajuontology.EngineToday
 import com.moun.app.client.sajuontology.FakeEngine
+import com.moun.app.domain.saju.calculation.ganji.HeavenlyStem
 import com.moun.app.domain.saju.input.ConcernCategory
 import com.moun.app.infra.ai.LlmClient
 import com.moun.app.infra.ai.LlmRequest
@@ -29,13 +31,16 @@ class DailyFortuneWriterTest {
     fun `떨어진 조각만 까닭과 함께 다시 묻고 지난 조각과 합친다`() {
         val llm = FakeLlmClient(
             GOOD_DRAFT.copy(adviceTitle = "집중", cautionPoint = "기운이 흩어지는 약속 잡기"),
-            DailyFortuneDraft("한 가지 일에 오래 머무는 날", "", "", "약속을 한꺼번에 몰아 잡기"),
+            DailyFortuneDraft("한 가지 일에 오래 머무는 날", "", "", "", "약속을 한꺼번에 몰아 잡기"),
         )
 
         val writing = write(llm, ConcernCategory.WEALTH)
 
         assertEquals(
-            GeneratedFortuneText("한 가지 일에 오래 머무는 날", GOOD_DRAFT.adviceBody, GOOD_DRAFT.goodPoint, "약속을 한꺼번에 몰아 잡기"),
+            GeneratedFortuneText(
+                "한 가지 일에 오래 머무는 날", GOOD_DRAFT.adviceBasis, GOOD_DRAFT.adviceExplanation,
+                GOOD_DRAFT.goodPoint, "약속을 한꺼번에 몰아 잡기",
+            ),
             writing,
         )
         assertEquals(2, llm.requests.size)
@@ -53,6 +58,89 @@ class DailyFortuneWriterTest {
         // 「기운이」 속의 「운이」도 글자 그대로 걸린다
         assertEquals(listOf("운이", "기운"), items[1]["prohibitedTerms"].values().map { it.asString() })
         assertEquals(llm.requests[0].system, llm.requests[1].system)
+    }
+
+    @Test
+    fun `근거 문장만 떨어지면 그 조각만 다시 묻고 걸린 낱말은 세지 않는다`() {
+        val basis = "비와 이슬을 닮은 계수의 날이에요. {form_of_address}에게 잘 맞는 기운이라 차분히 머물기 좋아요."
+        val llm = FakeLlmClient(
+            GOOD_DRAFT.copy(adviceBasis = "비와 이슬을 닮은 [계수]의 날이에요. 기운이 잘 맞는 하루예요."),
+            DailyFortuneDraft("", basis, "", "", ""),
+        )
+
+        val writing = write(llm)
+
+        assertEquals(
+            GeneratedFortuneText(GOOD_DRAFT.adviceTitle, basis, GOOD_DRAFT.adviceExplanation, GOOD_DRAFT.goodPoint, GOOD_DRAFT.cautionPoint),
+            writing,
+        )
+        assertEquals(2, llm.requests.size)
+        val items = jsonMapper.readTree(llm.requests[1].user.lines().last())
+        assertEquals(listOf("adviceBasis"), items.values().map { it["key"].asString() })
+        assertEquals("이 조각에 쓸 수 없는 글자가 있었다(「지킬 것」의 글자 줄)", items[0]["reason"].asString())
+        assertEquals("25–75", items[0]["allowedLength"].asString())
+        // 근거 문장은 금지어를 보지 않아 「기운」이 있어도 걸린 낱말이 비어 있다
+        assertEquals(0, items[0]["prohibitedTerms"].size())
+        assertEquals(0, items[0]["missingTerms"].size())
+    }
+
+    @Test
+    fun `근거 문장에 그날의 이름이나 비유가 빠지거나 다른 날의 이름이면 빠진 낱말과 함께 다시 묻는다`() {
+        mapOf(
+            "비와 이슬 같은 날이에요. {form_of_address}에게 잘 맞아서 차분히 머물기 좋아요." to listOf("계수"),
+            "오늘은 계수의 날이에요. {form_of_address}에게 잘 맞아서 차분히 머물기 좋아요." to listOf("비와 이슬"),
+            "큰 나무를 닮은 갑목의 날이에요. {form_of_address}에게 잘 맞아서 차분히 머물기 좋아요." to listOf("계수", "비와 이슬"),
+        ).forEach { (basis, missing) ->
+            val llm = FakeLlmClient(GOOD_DRAFT.copy(adviceBasis = basis), GOOD_DRAFT)
+
+            val writing = write(llm)
+
+            assertEquals(GOOD_DRAFT.adviceBasis, writing.adviceBasis)
+            val item = jsonMapper.readTree(llm.requests[1].user.lines().last()).single()
+            assertEquals("adviceBasis", item["key"].asString())
+            assertEquals("꼭 들어가야 하는 낱말이 빠졌다", item["reason"].asString())
+            assertEquals(missing, item["missingTerms"].values().map { it.asString() })
+            assertEquals(basis, item["previous"].asString())
+        }
+    }
+
+    @Test
+    fun `근거 문장에 한자가 있으면 떨어진다`() {
+        val llm = FakeLlmClient(GOOD_DRAFT.copy(adviceBasis = GOOD_DRAFT.adviceBasis.replace("계수", "계수(癸水)")), GOOD_DRAFT)
+
+        val writing = write(llm)
+
+        assertEquals(GOOD_DRAFT.adviceBasis, writing.adviceBasis)
+        val item = jsonMapper.readTree(llm.requests[1].user.lines().last()).single()
+        assertEquals("이 조각에 쓸 수 없는 글자가 있었다(「지킬 것」의 글자 줄)", item["reason"].asString())
+    }
+
+    @Test
+    fun `근거 문장의 자리표 뒤에 붙은 님은 떼어 호칭의 님과 겹치지 않는다`() {
+        val llm = FakeLlmClient(GOOD_DRAFT.copy(adviceBasis = GOOD_DRAFT.adviceBasis.replace("{form_of_address}", "{form_of_address}님")))
+
+        val writing = write(llm)
+
+        assertEquals(GOOD_DRAFT.adviceBasis, writing.adviceBasis)
+        assertFalse("님님" in checkNotNull(FormOfAddress.fill(writing.adviceBody, FormOfAddress.of("김하늘"))))
+        assertEquals(1, llm.requests.size)
+    }
+
+    @Test
+    fun `설명 문장에 사주 낱말이나 호칭 자리표가 있으면 떨어진다`() {
+        val llm = FakeLlmClient(
+            GOOD_DRAFT.copy(adviceExplanation = "물 기운을 살려 알림을 끄고 한 시간씩 일해 보세요.", goodPoint = "{form_of_address} 집중"),
+            DailyFortuneDraft("", "", GOOD_DRAFT.adviceExplanation, GOOD_DRAFT.goodPoint, ""),
+        )
+
+        val writing = write(llm)
+
+        assertEquals(GOOD_DRAFT.adviceExplanation, writing.adviceExplanation)
+        val items = jsonMapper.readTree(llm.requests[1].user.lines().last())
+        assertEquals(listOf("adviceExplanation", "goodPoint"), items.values().map { it["key"].asString() })
+        assertEquals("쓰지 않는 말이 들어 있었다", items[0]["reason"].asString())
+        assertContains(items[0]["prohibitedTerms"].values().map { it.asString() }, "기운")
+        assertEquals("이 조각에 쓸 수 없는 글자가 있었다(「지킬 것」의 글자 줄)", items[1]["reason"].asString())
     }
 
     @Test
@@ -124,7 +212,7 @@ class DailyFortuneWriterTest {
         assertContains(failure.message!!, "goodPoint=CHARACTER")
         listOf("goodPoint=LENGTH", "goodPoint=PROHIBITED_TERM", "goodPoint=CHARACTER").forEach { assertContains(output.all, it) }
         // 떨어진 글도 지난 글도 로그와 예외 메시지에 남기지 않는다
-        (texts + GOOD_DRAFT.adviceTitle + GOOD_DRAFT.adviceBody).forEach { text ->
+        (texts + GOOD_DRAFT.adviceTitle + GOOD_DRAFT.adviceBasis + GOOD_DRAFT.adviceExplanation).forEach { text ->
             assertFalse(text in failure.message!!, text)
             assertFalse(text in output.all, text)
         }
@@ -133,18 +221,18 @@ class DailyFortuneWriterTest {
     @Test
     fun `읽지 못한 응답도 한 번으로 세고 같은 조각을 다시 묻는다`() {
         val llm = FakeLlmClient(
-            GOOD_DRAFT.copy(adviceBody = "짧은 본문"),
+            GOOD_DRAFT.copy(adviceExplanation = "짧은 본문"),
             LlmResponseException(DailyFortunePrompt.PURPOSE, "invalid_json"),
             GOOD_DRAFT,
         )
 
         val writing = write(llm)
 
-        assertEquals(GOOD_DRAFT.adviceBody, writing.adviceBody)
+        assertEquals(GOOD_DRAFT.adviceExplanation, writing.adviceExplanation)
         assertEquals(3, llm.requests.size)
         assertEquals(llm.requests[1].user, llm.requests[2].user)
         val items = jsonMapper.readTree(llm.requests[2].user.lines().last())
-        assertEquals(listOf("adviceBody"), items.values().map { it["key"].asString() })
+        assertEquals(listOf("adviceExplanation"), items.values().map { it["key"].asString() })
     }
 
     @Test
@@ -162,7 +250,7 @@ class DailyFortuneWriterTest {
         llm: LlmClient,
         concern: ConcernCategory = ConcernCategory.CAREER,
         timeout: Duration = Duration.ofSeconds(15),
-    ): GeneratedFortuneText = dailyFortuneWriter(llm).write(TODAY.materials, concern, timeout)
+    ): GeneratedFortuneText = dailyFortuneWriter(llm).write(TODAY.materials, concern, HeavenlyStem.GYE, timeout)
 
     private companion object {
         /** 일진이 계미인 날 */

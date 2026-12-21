@@ -4,7 +4,7 @@ import com.moun.app.api.fortune.generatedtext.ProhibitedTermCategory
 import com.moun.app.api.fortune.generatedtext.ProhibitedTermPolicy
 
 /**
- * 오늘의 운세 글 네 조각(조언 제목, 조언 본문, 좋은 점, 조심할 점)에 쓰지 않는 말.
+ * 오늘의 운세 글에서 근거 문장 밖의 네 조각(조언 제목, 설명 문장, 좋은 점, 조심할 점)에 쓰지 않는 말. 근거 문장은 사주 낱말을 써야 해서 이 목록으로 검사하지 않는다.
  *
  * LLM 글 검사기가 이 목록으로 조각을 검사하고, 조언 지시문이 이 목록으로 「쓰지 않는 말」 표를 만든다.
  * 둘 다 [DailyFortuneWriterConfig]의 창구에서 목록을 받는다.

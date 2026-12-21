@@ -48,14 +48,23 @@ class DailyFortuneGeneratorTest {
         assertEquals("북쪽", fortune.luckyDirection)
         // 앞뒤 공백만 걷어 내고 그대로 쓴다
         assertEquals("한 가지 일에 오래 머무는 날", fortune.generatedText.adviceTitle)
-        assertEquals(GOOD_DRAFT.adviceBody, fortune.generatedText.adviceBody)
+        // 그날의 이름과 비유가 든 근거 문장은 검사를 지나고 호칭 자리표는 그대로 둔다
+        assertEquals(GOOD_DRAFT.adviceBasis, fortune.generatedText.adviceBasis)
+        assertContains(fortune.generatedText.adviceBasis, "{form_of_address}")
+        // 저장할 본문은 근거 문장과 설명 문장을 공백 하나로 잇는다
+        assertEquals(GOOD_DRAFT.adviceBasis + " " + GOOD_DRAFT.adviceExplanation, fortune.generatedText.adviceBody)
         assertEquals("engine:saju.today@1.1.0", fortune.calculationEngine)
         assertEquals("career", client.todays.single().concernField)
         val prompt = llm.requests.single()
         assertEquals(DailyFortunePrompt.PURPOSE, prompt.purpose)
         assertContains(prompt.user, "iljin.cheongan")
-        // 재료는 쪽마다 절로 나뉘고, 오늘 한 줄은 쪽과 써 둔 문장만 싣는다
-        assertTrue(prompt.user.startsWith("[오늘 한 줄]\n- headline, effect: favorable, sentence: 방해받지 않고 나만의 작업에 집중하기 좋아요\n\n"))
+        // 맨 앞은 일진 천간(계)의 이름과 비유이고, 재료는 쪽마다 절로 나뉘고, 오늘 한 줄은 쪽과 써 둔 문장만 싣는다
+        assertTrue(
+            prompt.user.startsWith(
+                "[오늘 날]\n이름: 계수\n비유: 비와 이슬\n\n" +
+                    "[오늘 한 줄]\n- headline, effect: favorable, sentence: 방해받지 않고 나만의 작업에 집중하기 좋아요\n\n",
+            ),
+        )
         assertContains(prompt.user, "[조심할 쪽 재료]\n- iljin.jiji, effect: less-favorable")
         assertTrue(prompt.user.endsWith("[고민 분야]\n직장·취업"))
         assertFalse(DailyFortunePrompt.RETRY_TITLE in prompt.user)

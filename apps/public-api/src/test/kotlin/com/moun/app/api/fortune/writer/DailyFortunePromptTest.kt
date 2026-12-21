@@ -6,7 +6,9 @@ import com.moun.app.api.fortune.generatedtext.GeneratedTextRejection.Reason
 import com.moun.app.api.fortune.generatedtext.ProhibitedTermCategory
 import com.moun.app.api.fortune.generatedtext.ProhibitedTermPolicy
 import com.moun.app.api.fortune.generatedtext.ProhibitedTermPolicyProvider
+import com.moun.app.api.saju.analysis.service.FormOfAddress
 import com.moun.app.client.sajuontology.EngineToday
+import com.moun.app.domain.saju.calculation.ganji.HeavenlyStem
 import com.moun.app.domain.saju.input.ConcernCategory
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.json.JsonMapper
@@ -64,18 +66,36 @@ class DailyFortunePromptTest {
     }
 
     @Test
-    fun `예시 글은 네 조각 모두 글 검사를 지난다`() {
+    fun `예시 글은 다섯 조각 모두 글 검사를 지난다`() {
         val example = jsonMapper.readTree(prompt.system().substringAfter("```json\n").substringBefore("```"))
 
-        assertEquals(DailyFortunePiece.entries.map { it.key }.toSet(), example.propertyNames().toSet())
+        assertEquals(DailyFortunePiece.entries.map { it.key }, example.propertyNames().toList())
         DailyFortunePiece.entries.forEach { piece ->
             val text = example[piece.key].asString()
-            assertNull(checker.check(text, piece.rule), "$piece: $text")
+            // 근거 문장의 호칭 자리표는 만드는 쪽처럼 「당신」으로 바꿔 검사한다
+            val checked = if (piece == DailyFortunePiece.ADVICE_BASIS) text.replace(FormOfAddress.PLACEHOLDER, "당신") else text
+            val requiredTerms = if (piece == DailyFortunePiece.ADVICE_BASIS) prompt.requiredBasisTerms(HeavenlyStem.GAP) else emptyList()
+            assertNull(checker.check(checked, piece.rule, requiredTerms), "$piece: $text")
         }
     }
 
     @Test
-    fun `사용자 메시지는 재료를 오늘 한 줄, 좋은 쪽, 조심할 쪽, 어느 쪽도 아님 차례의 절로 나누고 고민 분야를 맨 끝에 싣는다`() {
+    fun `근거 문장은 금지어를 받지만 한자는 받지 않고 설명 문장은 금지어에 걸린다`() {
+        val basis = DailyFortunePiece.ADVICE_BASIS.rule
+        val explanation = DailyFortunePiece.ADVICE_EXPLANATION.rule
+        val text = "논밭을 닮은 기토의 날이에요. 당신에게 편한 기운이라 배운 것을 차분히 다지기 좋아요."
+
+        assertNull(checker.check(text, basis))
+        assertEquals(Reason.PROHIBITED_TERM, checker.check("흙 기운을 살려 책상 정리부터 해 보세요.", explanation)?.reason)
+        assertEquals(Reason.CHARACTER, checker.check(text + " good", basis)?.reason)
+        assertEquals(Reason.CHARACTER, checker.check(text.replace("논밭", "[논밭]"), basis)?.reason)
+        assertEquals(Reason.CHARACTER, checker.check(text.replace("기토", "己土"), basis)?.reason)
+        assertEquals(Reason.LENGTH, checker.check(text.padEnd(76, '가'), basis)?.reason)
+        assertEquals(Reason.LENGTH, checker.check("논밭을 닮은 기토의 날이에요.", basis)?.reason)
+    }
+
+    @Test
+    fun `사용자 메시지는 오늘 날을 맨 앞에 싣고 재료를 오늘 한 줄, 좋은 쪽, 조심할 쪽, 어느 쪽도 아님 차례의 절로 나누고 고민 분야를 맨 끝에 싣는다`() {
         val materials = listOf(
             EngineToday.Material("iljin.cheongan", "less-favorable", "차분히 배우는 일", listOf("까닭 하나", "까닭 둘"), null),
             EngineToday.Material("mission-energy", "neutral", "일상 행동으로 챙기는 일", emptyList(), null),
@@ -84,10 +104,14 @@ class DailyFortunePromptTest {
             EngineToday.Material("day-energy", null, null, emptyList(), "써 둔 문장"),
         )
 
-        val user = prompt.user(materials, ConcernCategory.STUDY)
+        val user = prompt.user(materials, ConcernCategory.STUDY, HeavenlyStem.GI)
 
         assertEquals(
             """
+            [오늘 날]
+            이름: 기토
+            비유: 논밭
+
             [오늘 한 줄]
             - headline, effect: less-favorable, sentence: 준비만 오래 하기 쉬운 날이에요
 
@@ -114,10 +138,14 @@ class DailyFortunePromptTest {
             EngineToday.Material("iljin.cheongan", "favorable", "새로 시작하는 일", emptyList(), null),
         )
 
-        val user = prompt.user(materials, ConcernCategory.CAREER)
+        val user = prompt.user(materials, ConcernCategory.CAREER, HeavenlyStem.GAP)
 
         assertEquals(
             """
+            [오늘 날]
+            이름: 갑목
+            비유: 큰 나무
+
             [좋은 쪽 재료]
             - iljin.cheongan, effect: favorable, plain_meaning: 새로 시작하는 일
 
@@ -126,7 +154,10 @@ class DailyFortunePromptTest {
             """.trimIndent(),
             user,
         )
-        assertEquals("[고민 분야]\n직장·취업", prompt.user(emptyList(), ConcernCategory.CAREER))
+        assertEquals(
+            "[오늘 날]\n이름: 갑목\n비유: 큰 나무\n\n[고민 분야]\n직장·취업",
+            prompt.user(emptyList(), ConcernCategory.CAREER, HeavenlyStem.GAP),
+        )
     }
 
     @Test
@@ -136,10 +167,35 @@ class DailyFortunePromptTest {
             EngineToday.Material("iljin.cheongan", "favorable", "새로 시작하는 일", emptyList(), null),
         )
 
-        val user = prompt.user(materials, ConcernCategory.CAREER)
+        val user = prompt.user(materials, ConcernCategory.CAREER, HeavenlyStem.IM)
 
         assertEquals(1, Regex("- headline").findAll(user).count())
-        assertTrue(user.startsWith("[오늘 한 줄]\n- headline, effect: favorable, sentence: 집중하기 좋아요\n\n[좋은 쪽 재료]\n- iljin.cheongan"))
+        assertTrue(
+            user.startsWith(
+                "[오늘 날]\n이름: 임수\n비유: 큰 강물\n\n" +
+                    "[오늘 한 줄]\n- headline, effect: favorable, sentence: 집중하기 좋아요\n\n[좋은 쪽 재료]\n- iljin.cheongan",
+            ),
+        )
+    }
+
+    @Test
+    fun `오늘 날의 이름과 비유는 천간마다 다르고 한글로만 되어 있으며 사용자 메시지에 실은 그대로가 근거 문장에 꼭 들어갈 낱말이다`() {
+        val terms = HeavenlyStem.entries.map { stem ->
+            val required = prompt.requiredBasisTerms(stem)
+            val day = prompt.user(emptyList(), ConcernCategory.CAREER, stem).lines()
+            assertEquals(listOf("[오늘 날]", "이름: ${required[0]}", "비유: ${required[1]}", ""), day.take(4))
+            assertEquals(2, required.size)
+            required
+        }
+
+        assertEquals(10, terms.map { it[0] }.toSet().size)
+        assertEquals(10, terms.map { it[1] }.toSet().size)
+        terms.flatten().forEach { word -> assertTrue(word.all { it in '가'..'힣' || it == ' ' }, word) }
+        // 어느 날의 낱말도 다른 날의 글에서 지나지 않는다
+        terms.forEach { day ->
+            val text = "${day[1]} 같은 ${day[0]}의 날이에요. 차분히 다지기 좋아요."
+            assertEquals(listOf(day), terms.filter { checker.check(text, DailyFortunePiece.ADVICE_BASIS.rule, it) == null })
+        }
     }
 
     @Test
@@ -150,10 +206,10 @@ class DailyFortunePromptTest {
         assertEquals(
             listOf(
                 "- 조심할 쪽 재료의 쉬운 뜻은 그 성향이 지나치거나 엇나가는 모습으로 읽는다. 조심할 쪽 재료로 「~하기 좋은 날」「~하기 좋아요」를 쓰지 않는다.",
-                "- 조언 제목과 본문 첫 문장은 [오늘 한 줄]과 같은 쪽으로 쓴다. 오늘 한 줄이 조심할 쪽이면 본문은 그 모습을 피하는 행동을 권한다.",
+                "- 조언 제목과 근거 문장은 [오늘 한 줄]과 같은 쪽으로 쓴다. 오늘 한 줄이 조심할 쪽이면 설명 문장은 그 모습을 피하는 행동을 권한다.",
                 "- goodPoint는 좋은 쪽 재료(없으면 오늘 한 줄의 반대 모습)에서, cautionPoint는 조심할 쪽 재료(없으면 오늘 한 줄의 반대 모습)에서 쓴다. cautionPoint는 피할 모습을 그대로 쓰고 「~피하기」「~줄이기」처럼 할 일 꼴로 뒤집지 않는다.",
                 "- 재료의 쉬운 뜻에 든 장면이 고민 분야와 다르면 그 성향만 가져와 고민 분야의 장면으로 쓴다. 다른 분야의 장면(돈 고민이 아닌데 장바구니·할인 문구 같은 것)을 가져오지 않는다.",
-                "- [오늘 한 줄]의 문장을 본문에 그대로 옮기지 않는다. 같은 쪽의 뜻을 다른 말과 장면으로 쓴다.",
+                "- [오늘 한 줄]의 문장을 근거 문장과 설명 문장에 그대로 옮기지 않는다. 같은 쪽의 뜻을 다른 말과 장면으로 쓴다.",
             ),
             reading.subList(effectLine + 1, effectLine + 6),
         )
@@ -162,7 +218,7 @@ class DailyFortunePromptTest {
     }
 
     @Test
-    fun `다시 쓸 조각 블록은 까닭, 걸린 낱말, 센 수와 허용 길이, 앞의 글을 JSON 한 줄로 싣는다`() {
+    fun `다시 쓸 조각 블록은 까닭, 걸린 낱말, 빠진 낱말, 센 수와 허용 길이, 앞의 글을 JSON 한 줄로 싣는다`() {
         val previous = "시험 \"따옴표\"\n줄바꿈 기운"
         val rejected = RejectedPiece(
             DailyFortunePiece.GOOD_POINT,
@@ -175,10 +231,11 @@ class DailyFortunePromptTest {
         assertTrue(note.startsWith("[${DailyFortunePrompt.RETRY_TITLE}]\n"))
         assertEquals(3, note.lines().size)
         val item = jsonMapper.readTree(note.lines().last()).single()
-        assertEquals(listOf("key", "reason", "prohibitedTerms", "countedLength", "allowedLength", "previous"), item.propertyNames().toList())
+        assertEquals(listOf("key", "reason", "prohibitedTerms", "missingTerms", "countedLength", "allowedLength", "previous"), item.propertyNames().toList())
         assertEquals("goodPoint", item["key"].asString())
         assertEquals("쓰지 않는 말이 들어 있었다", item["reason"].asString())
         assertEquals(listOf("기운"), item["prohibitedTerms"].values().map { it.asString() })
+        assertEquals(0, item["missingTerms"].size())
         assertEquals(12, item["countedLength"].asInt())
         assertEquals("6–20", item["allowedLength"].asString())
         assertEquals(previous, item["previous"].asString())
