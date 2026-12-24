@@ -24,5 +24,5 @@ class DefaultFoundationAssetPicker internal constructor(
     constructor(catalog: StoneAssetCatalog) : this(catalog, Random.Default)
 
     override fun pick(dayStem: String?): Int? =
-        dayStem?.let { catalog.activeFoundationNos(it).randomOrNull(random) }
+        dayStem?.let { catalog.pickableFoundationNos(it).randomOrNull(random) }
 }

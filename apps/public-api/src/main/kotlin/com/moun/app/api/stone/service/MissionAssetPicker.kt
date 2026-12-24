@@ -28,7 +28,7 @@ class DefaultMissionAssetPicker internal constructor(
     constructor(catalog: StoneAssetCatalog) : this(catalog, Random.Default)
 
     override fun pick(recent: Collection<Int>): Int? {
-        val candidates = catalog.activeMissionNos()
+        val candidates = catalog.pickableMissionNos()
         val excluded = recent.toSet()
         return candidates.filterNot { it in excluded }.ifEmpty { candidates }.randomOrNull(random)
     }
