@@ -1,6 +1,7 @@
 """Offline mission authoring CLI. Run with --help for the authoring stages."""
 import argparse
 import csv
+import hashlib
 import json
 import re
 import subprocess
@@ -19,7 +20,7 @@ ELEMENTS = {
     "WATER": ("검은색 검은 남색", "밤", "잠들기 전"),
 }
 FIELDS = ("title", "description", "hint")
-WORDS = json.loads((RES / "forbidden-words.yml").read_text())
+WORDS = json.loads((RES / "forbidden-words.yml").read_text(encoding="utf-8"))
 EMOJI = re.compile(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u20E3]")
 TONE_RULE = re.compile(
     r"충분히|괜찮아요|응원|힘내|특별한|소중한|빛나는|완벽한|진정한|이어질 거예요|기대해 보세요|아니라|중요한 건|답이에요|"
@@ -29,11 +30,11 @@ TONE_RULE = re.compile(
 
 
 def dump(path, value):
-    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def slots():
-    with (HERE / "frames.tsv").open() as source:
+    with (HERE / "frames.tsv").open(encoding="utf-8") as source:
         frames = list(csv.DictReader(source, delimiter="\t"))
     result = {}
     for element, (colors, time, _) in ELEMENTS.items():
@@ -52,7 +53,7 @@ def slots():
 
 
 def reason_slots():
-    data = json.loads((RES / "saju-reason-templates.yml").read_text())
+    data = json.loads((RES / "saju-reason-templates.yml").read_text(encoding="utf-8"))
     rows = {f"{el}-{means}": {"element": el, "means": means, "text": text}
             for el, pairs in data["templates"].items() for means, text in pairs.items()}
     rows.update({tone: {"tone": tone, "text": text} for tone, text in data["toneLines"].items()})
@@ -90,6 +91,12 @@ def issues(row, candidate):
     if not isinstance(candidate, dict) or any(not isinstance(candidate.get(k), str) or not candidate[k].strip() for k in FIELDS):
         return ["필수 칸"]
     title, desc, hint = (candidate[k] for k in FIELDS)
+    if len(title) > 20:
+        return ["이름 길이 또는 끝맺음"]
+    if len(desc) > 60:
+        return ["실천 안내 길이 또는 마침표"]
+    if len(hint) > 60:
+        return ["힌트 또는 특수 문자"]
     text = " ".join((title, desc, hint))
     sentences = re.split(r"(?<=[.!?])\s+", desc)
     masked = text
@@ -97,17 +104,19 @@ def issues(row, candidate):
         masked = masked.replace(allowed, " " * len(allowed))
     errors = []
 
-    if len(title) > 20 or not title.endswith("기"):
+    if not title.endswith("기"):
         errors.append("이름 길이 또는 끝맺음")
-    if not 20 <= len(desc) <= 60 or len(sentences) > 2 or any(len(s) > 40 or not s.endswith(".") for s in sentences):
+    if len(desc) < 20 or len(sentences) > 2 or any(len(s) > 40 or not s.endswith(".") for s in sentences):
         errors.append("실천 안내 길이 또는 마침표")
-    if len(hint) > 60 or "." in hint or re.search(r"[\r\n{}]", text):
+    if "." in hint or re.search(r"[\r\n{}]", text):
         errors.append("힌트 또는 특수 문자")
-    for phrase in (part.strip() for part in hint.split(",")):
-        if not phrase or not re.search(r"(?<!\w)" + re.escape(phrase) + r"(?:이나|나|에서|으로|처럼|부터|까지|에게|보다|[이가는을를로의에도와과만씩])*(?!\w)", title + " " + desc):
-            errors.append(f"본문에 없는 힌트: {phrase}")
     if EMOJI.search(text):
         errors.append("이모지")
+    if errors:
+        return errors
+    for phrase in (part.strip() for part in hint.split(",")):
+        if not phrase or not re.search(r"(?<!\w)" + re.escape(phrase) + r"(?:나|에서|으로|처럼|부터|까지|에게|보다|[이가는을를로의에도와과만씩])*(?!\w)", title + " " + desc):
+            errors.append(f"본문에 없는 힌트: {phrase}")
     if TONE_RULE.search(text) or any(word in masked for group in WORDS["categories"].values() for word in group):
         errors.append("말씨 또는 금칙어")
     if row["means"] == "COLOR":
@@ -205,7 +214,7 @@ def generate(rows, prompt_dir, work, model, command):
     responses = work / "responses"
     responses.mkdir(parents=True, exist_ok=True)
     for path in sorted(prompt_dir.glob("*.json")):
-        prompt = json.loads(path.read_text())
+        prompt = json.loads(path.read_text(encoding="utf-8"))
         slots = prompt["slots"]
         accepted = {}
         destination = responses / path.name
@@ -213,7 +222,7 @@ def generate(rows, prompt_dir, work, model, command):
         history.mkdir(parents=True, exist_ok=True)
         signature = {"prompt": prompt, "model": model, "command": command}
         manifest = history / "request.json"
-        if manifest.exists() and json.loads(manifest.read_text()) != signature:
+        if manifest.exists() and json.loads(manifest.read_text(encoding="utf-8")) != signature:
             raise ValueError(f"{path.name}: 지시문이나 모델이 달라졌습니다. 새 작업 폴더를 사용하세요")
         dump(manifest, signature)
         if destination.exists():
@@ -227,17 +236,17 @@ def generate(rows, prompt_dir, work, model, command):
             raw = log / "response.txt"
             if raw.exists():
                 # Replay the actual request, including older full-batch retries.
-                request = json.loads((log / "prompt.json").read_text())
+                request = json.loads((log / "prompt.json").read_text(encoding="utf-8"))
             else:
                 dump(log / "prompt.json", request)
                 result = subprocess.run(command, input=json.dumps(request, ensure_ascii=False),
-                                        capture_output=True, text=True, timeout=300, check=False)
-                (log / "stderr.txt").write_text(result.stderr)
+                                        capture_output=True, encoding="utf-8", timeout=300, check=False)
+                (log / "stderr.txt").write_text(result.stderr, encoding="utf-8")
                 if result.returncode:
                     raise ValueError(f"{path.name}: 모델 명령 실패 (종료 코드 {result.returncode})")
-                raw.write_text(result.stdout)
+                raw.write_text(result.stdout, encoding="utf-8")
             try:
-                options = json.loads(raw.read_text())
+                options = json.loads(raw.read_text(encoding="utf-8"))
                 if not isinstance(options, dict) or options.keys() - request["slots"].keys():
                     raise ValueError("응답 코드가 지시문과 다릅니다")
                 feedback = []
@@ -263,14 +272,23 @@ def generate(rows, prompt_dir, work, model, command):
             raise ValueError(f"{path.name}: 재작성 한도 도달. 기록을 보고 행동 틀이나 지시문을 수정하세요")
 
 
+def candidate_hash(code, candidate):
+    payload = json.dumps([code, candidate], ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 def review(rows, folder):
     candidates = {}
     for path in sorted(folder.glob("*.json")):
-        batch = json.loads(path.read_text())
+        batch = json.loads(path.read_text(encoding="utf-8"))
         for code, options in batch.items():
             if code not in rows or code in candidates or not isinstance(options, list) or len(options) != 3:
                 raise ValueError(f"잘못된 코드 또는 후보 수: {code}")
-            candidates[code] = [{"candidate": o, "errors": issues(rows[code], o), "review": review_notes(rows[code], o)} for o in options]
+            candidates[code] = [
+                {"candidate": option, "sha256": candidate_hash(code, option),
+                 "errors": issues(rows[code], option), "review": review_notes(rows[code], option)}
+                for option in options
+            ]
     if candidates.keys() != rows.keys():
         raise ValueError(f"누락된 자리: {sorted(rows.keys() - candidates.keys())}")
     return candidates
@@ -293,7 +311,7 @@ def main():
     inspect.add_argument("report", type=Path)
     build = commands.add_parser("build")
     build.add_argument("responses", type=Path)
-    build.add_argument("choices", type=Path, help='JSON {code: {"index": 0..2, "reason": "선정 근거"}}')
+    build.add_argument("choices", type=Path, help='JSON {code: {"index": 0..2, "reason": "선정 근거", "sha256": "검수한 후보 해시"}}')
     build.add_argument("output", type=Path)
     build.add_argument("--existing-codes", type=Path, help="운영 코드 목록(한 줄에 하나). 기존 코드와 겹치지 않는 자리만 INSERT로 출력")
     draft = commands.add_parser("draft", help="행동 틀의 예시 문장으로 사람 검토 전 SQL 초안을 생성")
@@ -308,13 +326,15 @@ def main():
         report = review(rows, args.responses)
         if args.stage == "inspect":
             return dump(args.report, report)
-        choices = json.loads(args.choices.read_text())
+        choices = json.loads(args.choices.read_text(encoding="utf-8"))
         if choices.keys() != rows.keys():
             raise ValueError("모든 자리의 결정이 필요합니다")
         for code, choice in choices.items():
             if type(choice["index"]) != int or choice["index"] not in range(3) or not choice["reason"].strip():
                 raise ValueError(f"{code}: 후보 번호와 선정 근거 필요")
             selected = report[code][choice["index"]]
+            if choice.get("sha256") != selected["sha256"]:
+                raise ValueError(f"{code}: 검수 해시 누락 또는 후보 변경. 검수표를 다시 확인하세요")
             if selected["errors"]:
                 raise ValueError(f"{code}: {selected['errors']}")
             rows[code].update({k: selected["candidate"][k] for k in (("text",) if args.reasons else FIELDS)})
@@ -333,16 +353,16 @@ def main():
         check(rows)
         existing = getattr(args, "existing_codes", None)
         if existing:
-            existing_codes = set(existing.read_text().splitlines())
+            existing_codes = set(existing.read_text(encoding="utf-8").splitlines())
             missing = existing_codes - rows.keys()
             if missing:
                 raise ValueError(f"검토 목록에 없는 운영 코드: {sorted(missing)}")
             added = {code: row for code, row in rows.items() if code not in existing_codes}
             if not added:
                 raise ValueError("추가할 코드가 없습니다")
-            args.output.write_text(sql(added, additions=True))
+            args.output.write_text(sql(added, additions=True), encoding="utf-8")
         else:
-            args.output.write_text(sql(rows))
+            args.output.write_text(sql(rows), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -32,6 +32,15 @@ class AuthoringTest(unittest.TestCase):
         self.assertIn("말씨 또는 금칙어", pool.issues(row, dict(candidate, description="책상에 물건을 놓고, 그 옆에 작은 펜을 놓아요.")))
         self.assertIn("본문에 없는 힌트: 색", pool.issues(row, dict(candidate, hint="색")))
 
+    def test_hint_particles_and_length_limits(self):
+        row = pool.slots()["wood-color-spell-01"]
+        candidate = dict(title="초록색 펜 두기", description="책상이나 선반에 초록색 펜을 하나 놓아요.", hint="책상")
+        self.assertEqual([], pool.issues(row, candidate))
+        invalid = dict(candidate, description="책상" + "이나" * 17 + "X.")
+        self.assertIn("본문에 없는 힌트: 책상", pool.issues(row, invalid))
+        too_long = dict(candidate, description="책상" + "이나" * 100 + "X.")
+        self.assertEqual(["실천 안내 길이 또는 마침표"], pool.issues(row, too_long))
+
     def test_rejects_emoji_in_all_candidate_fields(self):
         row = pool.slots()["wood-color-spell-01"]
         for field in pool.FIELDS:
@@ -65,7 +74,7 @@ class AuthoringTest(unittest.TestCase):
                 self.assertEqual({second: rows[second]}, request["slots"])
                 self.assertEqual(invalid, request["retryFeedback"][0]["candidates"])
                 self.assertTrue(all(request["retryFeedback"][0]["errors"]))
-            self.assertEqual(valid, json.loads((work / "responses/batch.json").read_text()))
+            self.assertEqual(valid, json.loads((work / "responses/batch.json").read_text(encoding="utf-8")))
 
     def test_missing_slot_retries_twice_without_replacing_accepted_group(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -98,7 +107,7 @@ import json, sys
 slots = json.load(sys.stdin)["slots"]
 print(json.dumps({k: [dict(title=v["title"], description=v["description"], hint=h)
                       for h in (v["hint"], "그림", "물건")] for k, v in slots.items()}))
-""")
+""", encoding="utf-8")
             cmd = [sys.executable, str(model)]
             pool.generate(rows, prompts, work, "fixture", cmd)
             model.unlink()
@@ -107,10 +116,23 @@ print(json.dumps({k: [dict(title=v["title"], description=v["description"], hint=
             report = pool.review(rows, responses)
             self.assertEqual(450, sum(map(len, report.values())))
             choices, output = root / "choices.json", root / "seed.sql"
-            pool.dump(choices, {k: {"index": 0, "reason": "테스트"} for k in report})
+            pool.dump(choices, {k: {"index": 0, "reason": "테스트", "sha256": report[k][0]["sha256"]} for k in report})
             with patch.object(sys, "argv", ["pool.py", "build", str(responses), str(choices), str(output)]):
                 pool.main()
-            self.assertEqual(pool.sql(rows).splitlines()[1:], output.read_text().splitlines()[1:])
+            self.assertEqual(pool.sql(rows).splitlines()[1:], output.read_text(encoding="utf-8").splitlines()[1:])
+
+            batch = responses / "EARTH-COLOR-1.json"
+            data = json.loads(batch.read_text(encoding="utf-8"))
+            code = next(iter(data))
+            changed = dict(data[code][0], title="노란색 손으로 쓰기")
+            self.assertEqual([], pool.issues(rows[code], changed))
+            data[code][0] = changed
+            pool.dump(batch, data)
+            output.unlink()
+            with patch.object(sys, "argv", ["pool.py", "build", str(responses), str(choices), str(output)]):
+                with self.assertRaisesRegex(ValueError, "후보 변경"):
+                    pool.main()
+            self.assertFalse(output.exists())
 
 
 if __name__ == "__main__":
