@@ -4,6 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 
 @ConfigurationProperties("mission")
 data class MissionProperties(
+    val poolEnabled: Boolean = false,
     val recentExcludeDays: Int = 14,
     val keySource: String = "stub",
     val keyTimeout: java.time.Duration = java.time.Duration.ofSeconds(3),

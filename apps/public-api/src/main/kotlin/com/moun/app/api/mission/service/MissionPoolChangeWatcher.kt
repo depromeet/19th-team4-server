@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component
 import java.time.LocalDateTime
 
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = ["mission.pool-enabled"], havingValue = "true")
 @EnableScheduling
 class MissionPoolChangeWatcher(
     private val missions: MissionRepository,

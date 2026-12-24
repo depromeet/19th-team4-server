@@ -19,7 +19,7 @@ data class WrittenReason(val text: String, val source: String = "WRITTEN")
 data class WishReason(val text: String?, val source: String?, val status: String)
 
 data class MissionDetail(
-    val code: String,
+    val code: String?,
     val name: String,
     val element: FiveElement,
     val description: String,

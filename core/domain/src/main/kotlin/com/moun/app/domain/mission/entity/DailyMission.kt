@@ -23,10 +23,10 @@ class DailyMission(
     val missionDate: LocalDate,
     @Enumerated(EnumType.STRING)
     val foundationElement: FiveElement,
-    val sajuReason: String,
-    val relaxation: String,
-    val dayTone: String?,
-    val recommendedTime: String?,
+    sajuReason: String? = null,
+    val relaxation: String? = null,
+    val dayTone: String? = null,
+    val recommendedTime: String? = null,
     val drawNo: Int = 1,
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -47,6 +47,16 @@ class DailyMission(
     @Column(updatable = false)
     lateinit var createdAt: LocalDateTime
         protected set
+
+    @Column(columnDefinition = "text")
+    var sajuReason: String? = sajuReason
+        protected set
+
+    fun saveGeneratedReasons(saju: String, wish: String) {
+        check(sajuReason == null)
+        sajuReason = saju
+        saveWishReason(wish)
+    }
 
     fun saveWishReason(text: String) {
         check(wishReason == null)

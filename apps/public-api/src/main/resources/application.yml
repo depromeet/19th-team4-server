@@ -50,6 +50,7 @@ saju:
     shadow: false
 
 mission:
+  pool-enabled: ${MISSION_POOL_ENABLED:false}
   key-source: ${MISSION_KEY_SOURCE:stub}
 
 fortune:

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = ["mission.pool-enabled"], havingValue = "true")
 @RestController
 @RequestMapping("/daily-missions")
 class DailyMissionController(private val missions: DailyMissionService) {

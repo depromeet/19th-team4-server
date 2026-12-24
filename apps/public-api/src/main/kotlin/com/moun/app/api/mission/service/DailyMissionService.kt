@@ -34,6 +34,8 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 import java.nio.ByteBuffer
 import java.security.MessageDigest
+import com.moun.app.infra.ai.LlmException
+import com.moun.app.infra.ai.LlmResponseException
 import java.time.Instant
 import java.time.LocalDate
 
@@ -42,6 +44,9 @@ import java.time.LocalDate
 class DailyMissionService(
     private val writer: ObjectProvider<WishLinkTextSource>,
     private val wishRepository: WishRepository,
+    private val generator: MissionGenerator,
+    private val fortunes: com.moun.app.api.fortune.service.DailyFortuneService,
+    private val explanation: MissionExplanationGenerator,
     private val keys: MissionKeyReader,
     private val members: MemberRepository,
     private val missions: MissionRepository,
@@ -85,6 +90,7 @@ class DailyMissionService(
             lockMember(memberId)
             existingDraw(memberId, date, firstId)
         }?.let { return it }
+        if (!properties.poolEnabled) return assignGenerated(memberId, date, firstId)
         val tone = keys.readTone(memberId, date)
         var firstRequest: WishLinkRequest? = null
         val assignment = checkNotNull(transactions.execute {
@@ -150,6 +156,44 @@ class DailyMissionService(
         return assignment
     }
 
+    private fun assignGenerated(memberId: Long, date: LocalDate, firstId: Long?): DailyMission {
+        val wish = requireActiveWish(memberId)
+        val element = FiveElement.valueOf(wish.element)
+        val recent = recentTitles(memberId, date)
+        val candidate = try {
+            generator.generate(element, date, recent)
+        } catch (failure: LlmException) {
+            // A concurrent request may have finished while this one was generating.
+            transactions.execute {
+                lockMember(memberId)
+                existingDraw(memberId, date, firstId)
+            }?.let { return it }
+            throw failure
+        }
+
+        return checkNotNull(transactions.execute {
+            lockMember(memberId)
+            existingDraw(memberId, date, firstId)?.let { return@execute it }
+            val active = requireActiveWish(memberId)
+            check(active.id == wish.id && active.element == wish.element)
+            // A request for an earlier business date can commit during generation.
+            if (recentTitles(memberId, date).any { missionTitleKey(it) == missionTitleKey(candidate.title) }) {
+                throw LlmResponseException(MissionGenerator.PURPOSE, "최근 개운법과 중복된 제목")
+            }
+
+            val previous = firstId?.let { ownedForUpdate(memberId, it) }
+            if (previous != null) {
+                check(previous.wishId == wish.id && previous.foundationElement == element)
+                previous.replace()
+            }
+            val mission = missions.save(candidate)
+            dailyMissions.save(DailyMission(memberId, wish.id, mission.id, date, element, drawNo = (previous?.drawNo ?: 0) + 1))
+        })
+    }
+
+    private fun recentTitles(memberId: Long, date: LocalDate): List<String> =
+        dailyMissions.findRecentMissionTitles(memberId, date.minusDays(7), date)
+
     // Called with the member lock held. Taking the first draw's row lock also
     // serializes the redraw decision with completion.
     private fun existingDraw(memberId: Long, date: LocalDate, firstId: Long?): DailyMission? {
@@ -166,14 +210,28 @@ class DailyMissionService(
     }
 
     private fun writingRequest(daily: DailyMission, mission: Mission, wishContent: String) = WishLinkRequest(
-        daily.memberId, daily.missionDate, daily.drawNo, daily.wishId, wishContent, mission.code,
-        MissionWritingBlock(mission.title, mission.description, mission.means, mission.element.name, mission.writerHint),
+        daily.memberId, daily.missionDate, daily.drawNo, daily.wishId, wishContent, requireNotNull(mission.code),
+        MissionWritingBlock(mission.title, mission.description, requireNotNull(mission.means), mission.element.name, mission.writerHint),
     )
 
     private fun detail(initial: DailyMission): DailyMissionResponse {
         var daily = initial
         while (true) {
             val mission = catalogEntry(daily)
+            if (mission.code == null && daily.sajuReason == null) {
+                val wish = requireActiveWish(daily.memberId)
+                val fortune = fortunes.getOrCreate(daily.memberId, daily.missionDate)
+                val reasons = explanation.generate(mission, wish, fortune, daily.missionDate)
+                daily = checkNotNull(transactions.execute {
+                    val locked = ownedForUpdate(daily.memberId, daily.id)
+                    if (locked.status == DailyMissionStatus.REPLACED) {
+                        return@execute dailyMissions.findFirstByMemberIdAndMissionDateOrderByDrawNoDesc(daily.memberId, daily.missionDate)
+                    }
+                    if (locked.sajuReason == null) locked.saveGeneratedReasons(reasons.sajuReason, reasons.wishReason)
+                    locked
+                })
+                continue
+            }
             val stored = daily.wishReason
             if (stored != null) return response(daily, mission, WishReason(stored, "AI", "READY"))
             val source = writer.ifAvailable ?: return response(daily, mission, WishReason(null, null, "NONE"))
@@ -208,8 +266,8 @@ class DailyMissionService(
     private fun response(daily: DailyMission, mission: Mission, reason: WishReason) = DailyMissionResponse(
         daily.id, daily.missionDate, daily.status, daily.drawNo,
         if (daily.status == DailyMissionStatus.ASSIGNED) (properties.redraw.maxPerDay - daily.drawNo + 1).coerceAtLeast(0) else 0,
-        MissionDetail(mission.code, mission.title, mission.element, mission.description, mission.durationMinutes, daily.recommendedTime, mission.illustrationUrl),
-        WrittenReason(daily.sajuReason), reason,
+        MissionDetail(mission.code, mission.title, mission.element, mission.description, mission.durationMinutes, daily.recommendedTime ?: mission.recommendedTime, mission.illustrationUrl),
+        WrittenReason(requireNotNull(daily.sajuReason), if (mission.code == null) "AI" else "WRITTEN"), reason,
     )
 
     private fun requireActiveWish(memberId: Long) =

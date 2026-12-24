@@ -64,12 +64,13 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
+import kotlin.test.assertTrue
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(properties = ["mission.pool-enabled=true"], webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ImportTestcontainers(MySqlTestContainer::class)
 class DailyMissionApiTest {
     @LocalServerPort private var port: Int = 0
@@ -193,6 +194,24 @@ class DailyMissionApiTest {
         val newId = today.data["id"].asLong()
         assertEquals(200, call("/$newId/complete", post = true).status)
         assertNull(assertNotNull(records.findByDailyMissionId(newId)).content)
+    }
+
+    @Test
+    fun `seed can be applied twice and supplies every element`() {
+        val seed = org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+            org.springframework.core.io.ClassPathResource("missions/mission-pool-seed.sql"),
+        )
+        catalog.deleteAll()
+        repeat(2) { seed.execute(dataSource) }
+        assertEquals(150L, catalog.count())
+        for (element in FiveElement.entries) {
+            val pool = catalog.findByElementAndIsActiveTrueOrderByCode(element)
+            assertEquals(30, pool.size)
+            for (tone in listOf("ACTIVE", "CALM")) {
+                assertTrue(pool.count { it.tone == tone || it.tone == "ANY" } >= 15)
+            }
+        }
+        assertEquals(FiveElement.EARTH, missions.getToday(member.id).mission.element)
     }
 
     private fun saveProfile() {
