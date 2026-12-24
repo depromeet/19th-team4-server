@@ -81,7 +81,7 @@ import kotlin.test.assertTrue
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(properties = ["mission.recent-exclude-days=3"], webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ImportTestcontainers(MySqlTestContainer::class)
 class LegacyDailyMissionApiTest {
     @LocalServerPort private var port: Int = 0
@@ -131,12 +131,31 @@ class LegacyDailyMissionApiTest {
     fun cleanup() = DatabaseCleaner(dataSource, ReferenceTables.NAMES).clean()
 
     @Test
+    fun `rollback fills only the missing wish reason on the existing pool draw`() {
+        val mission = catalog.save(
+            Mission(FiveElement.EARTH, "오늘의 행동", "실천 안내", "earth-color-01", "ANY", "COLOR", "안내", 1),
+        )
+        val draw = assignments.save(
+            DailyMission(member.id, wish.id, mission.id, date, FiveElement.EARTH, sajuReason = "기존 사주 설명"),
+        )
+
+        val first = call("/today")
+        assertEquals(200, first.status)
+        assertEquals(draw.id, first.data["id"].asLong())
+        assertEquals("기존 사주 설명", first.data["sajuReason"].asString())
+        assertEquals("소원 설명", first.data["wishReason"].asString())
+        assertEquals(first.data, call("/today").data)
+        assertEquals(0, llm.draws.get())
+        assertEquals(1, llm.calls.get())
+    }
+
+    @Test
     fun `home generates one stored mission and concurrent detail keeps one explanation`() {
         val recent = entry("지난 개운법")
         val outsideWindow = entry("책상 정리하기")
-        val prior = assignments.save(DailyMission(member.id, wish.id, recent.id, date.minusDays(7), FiveElement.EARTH))
+        val prior = assignments.save(DailyMission(member.id, wish.id, recent.id, date.minusDays(3), FiveElement.EARTH))
         jdbc.update("UPDATE daily_mission SET status = 'REPLACED' WHERE id = ?", prior.id)
-        assignments.save(DailyMission(member.id, wish.id, outsideWindow.id, date.minusDays(8), FiveElement.EARTH))
+        assignments.save(DailyMission(member.id, wish.id, outsideWindow.id, date.minusDays(4), FiveElement.EARTH))
         llm.draft = { request ->
             assertContains(request.user, "지난 개운법")
             assertFalse(request.user.contains(outsideWindow.title))

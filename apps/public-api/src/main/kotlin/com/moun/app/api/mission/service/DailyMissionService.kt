@@ -192,7 +192,7 @@ class DailyMissionService(
     }
 
     private fun recentTitles(memberId: Long, date: LocalDate): List<String> =
-        dailyMissions.findRecentMissionTitles(memberId, date.minusDays(7), date)
+        dailyMissions.findRecentMissionTitles(memberId, date.minusDays(properties.recentExcludeDays.toLong()), date)
 
     // Called with the member lock held. Taking the first draw's row lock also
     // serializes the redraw decision with completion.
@@ -218,16 +218,22 @@ class DailyMissionService(
         var daily = initial
         while (true) {
             val mission = catalogEntry(daily)
-            if (mission.code == null && daily.sajuReason == null) {
-                val wish = requireActiveWish(daily.memberId)
+            val needsLegacyReason = !properties.poolEnabled && daily.wishReason == null
+            if ((mission.code == null && daily.sajuReason == null) || needsLegacyReason) {
+                val content = wishRepository.findById(daily.wishId).orElseThrow().content
                 val fortune = fortunes.getOrCreate(daily.memberId, daily.missionDate)
-                val reasons = explanation.generate(mission, wish, fortune, daily.missionDate)
+                val reasons = explanation.generate(mission, content, fortune, daily.missionDate)
                 daily = checkNotNull(transactions.execute {
                     val locked = ownedForUpdate(daily.memberId, daily.id)
                     if (locked.status == DailyMissionStatus.REPLACED) {
                         return@execute dailyMissions.findFirstByMemberIdAndMissionDateOrderByDrawNoDesc(daily.memberId, daily.missionDate)
                     }
-                    if (locked.sajuReason == null) locked.saveGeneratedReasons(reasons.sajuReason, reasons.wishReason)
+                    if (locked.sajuReason == null) {
+                        locked.saveGeneratedReasons(reasons.sajuReason, reasons.wishReason)
+                    } else if (locked.wishReason == null) {
+                        // A pool assignment can survive a rollback with its written reason already stored.
+                        locked.saveWishReason(reasons.wishReason)
+                    }
                     locked
                 })
                 continue

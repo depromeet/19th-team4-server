@@ -17,5 +17,5 @@ data class LegacyDailyMissionResponse(
     val recommendedTime: String?,
     val illustrationUrl: String?,
     val sajuReason: String,
-    val wishReason: String?,
+    val wishReason: String,
 )

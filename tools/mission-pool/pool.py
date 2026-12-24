@@ -206,7 +206,8 @@ def generate(rows, prompt_dir, work, model, command):
     responses.mkdir(parents=True, exist_ok=True)
     for path in sorted(prompt_dir.glob("*.json")):
         prompt = json.loads(path.read_text())
-        keys = set(prompt["slots"])
+        slots = prompt["slots"]
+        accepted = {}
         destination = responses / path.name
         history = work / "attempts" / path.stem
         history.mkdir(parents=True, exist_ok=True)
@@ -221,10 +222,14 @@ def generate(rows, prompt_dir, work, model, command):
         for attempt in range(1, 4):
             log = history / str(attempt)
             log.mkdir(exist_ok=True)
-            request = dict(prompt, retryFeedback=feedback)
-            dump(log / "prompt.json", request)
+            pending = {code: row for code, row in slots.items() if code not in accepted}
+            request = dict(prompt, slots=pending, retryFeedback=feedback)
             raw = log / "response.txt"
-            if not raw.exists():
+            if raw.exists():
+                # Replay the actual request, including older full-batch retries.
+                request = json.loads((log / "prompt.json").read_text())
+            else:
+                dump(log / "prompt.json", request)
                 result = subprocess.run(command, input=json.dumps(request, ensure_ascii=False),
                                         capture_output=True, text=True, timeout=300, check=False)
                 (log / "stderr.txt").write_text(result.stderr)
@@ -233,17 +238,23 @@ def generate(rows, prompt_dir, work, model, command):
                 raw.write_text(result.stdout)
             try:
                 options = json.loads(raw.read_text())
-                if not isinstance(options, dict) or set(options) != keys:
+                if not isinstance(options, dict) or options.keys() - request["slots"].keys():
                     raise ValueError("응답 코드가 지시문과 다릅니다")
                 feedback = []
-                for code, group in options.items():
+                for code in pending:
+                    group = options.get(code)
                     if not isinstance(group, list) or len(group) != 3:
-                        raise ValueError(f"{code}: 후보 세 개 필요")
-                    problems = [issues(rows[code], candidate) for candidate in group]
-                    if len({json.dumps(c, sort_keys=True) for c in group}) != 3 or all(problems):
-                        feedback.append({"code": code, "candidates": group, "errors": problems})
+                        problems = ["후보 세 개 필요"]
+                    elif len({json.dumps(c, sort_keys=True) for c in group}) != 3:
+                        problems = ["서로 다른 후보 세 개 필요"]
+                    else:
+                        problems = [issues(rows[code], candidate) for candidate in group]
+                        if not all(problems):
+                            accepted[code] = group
+                            continue
+                    feedback.append({"code": code, "candidates": group, "errors": problems})
                 if not feedback:
-                    dump(destination, options)
+                    dump(destination, {code: accepted[code] for code in slots})
                     break
             except ValueError as failure:
                 feedback = [str(failure)]

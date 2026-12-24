@@ -46,5 +46,5 @@ class LegacyDailyMissionController(private val missions: DailyMissionService) {
 private fun DailyMissionResponse.legacy() = LegacyDailyMissionResponse(
     id, mission.name, missionDate, status, drawNo, remainingRedraws, mission.element,
     mission.description, mission.durationMinutes, mission.recommendedTime, mission.illustrationUrl,
-    sajuReason.text, wishReason.text,
+    sajuReason.text, checkNotNull(wishReason.text),
 )

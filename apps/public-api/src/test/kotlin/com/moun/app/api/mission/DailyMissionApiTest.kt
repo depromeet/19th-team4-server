@@ -112,6 +112,18 @@ class DailyMissionApiTest {
     fun cleanup() = DatabaseCleaner(dataSource, ReferenceTables.NAMES).clean()
 
     @Test
+    fun `pool defaults to excluding the previous fourteen days and allows a missing wish reason`() {
+        val today = missions.getToday(member.id)
+        assertNull(today.wishReason.text)
+        clock.now = clock.now.plusSeconds(14 * 86400L)
+        val recent = missions.getToday(member.id)
+        assertEquals("RECENT", assignments.findById(recent.id).orElseThrow().relaxation)
+        clock.now = clock.now.plusSeconds(15 * 86400L)
+        val available = missions.getToday(member.id)
+        assertEquals("NONE", assignments.findById(available.id).orElseThrow().relaxation)
+    }
+
+    @Test
     fun `redraw uses another pool entry and retries return the saved assignment`() {
         entry("earth-color-02")
         val first = missions.getToday(member.id)

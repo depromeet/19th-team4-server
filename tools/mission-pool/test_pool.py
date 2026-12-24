@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -36,6 +37,53 @@ class AuthoringTest(unittest.TestCase):
         for field in pool.FIELDS:
             for symbol in ("\u2764", "\U0001F7E2", "1\ufe0f\u20e3"):
                 self.assertIn("이모지", pool.issues(row, dict(row, **{field: row[field] + symbol})))
+
+    def test_retry_only_failed_slots_and_resume_after_interruption(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            prompts, work = root / "prompts", root / "work"
+            prompts.mkdir()
+            rows = dict(list(pool.slots().items())[:2])
+            first, second = rows
+            pool.dump(prompts / "batch.json", {"slots": rows})
+            valid = {k: [row, {}, {"title": "탈락"}] for k, row in rows.items()}
+            invalid = [{}, {"title": "탈락"}, {"hint": "누락"}]
+
+            def reply(options):
+                return subprocess.CompletedProcess([], 0, json.dumps(options), "")
+
+            args = (rows, prompts, work, "fixture", ["fixture"])
+            with patch("pool.subprocess.run", side_effect=[
+                reply({first: valid[first], second: invalid}), InterruptedError,
+            ]):
+                with self.assertRaises(InterruptedError):
+                    pool.generate(*args)
+            with patch("pool.subprocess.run", return_value=reply({second: valid[second]})) as run:
+                pool.generate(*args)
+                run.assert_called_once()
+                request = json.loads(run.call_args.kwargs["input"])
+                self.assertEqual({second: rows[second]}, request["slots"])
+                self.assertEqual(invalid, request["retryFeedback"][0]["candidates"])
+                self.assertTrue(all(request["retryFeedback"][0]["errors"]))
+            self.assertEqual(valid, json.loads((work / "responses/batch.json").read_text()))
+
+    def test_missing_slot_retries_twice_without_replacing_accepted_group(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            prompts, work = root / "prompts", root / "work"
+            prompts.mkdir()
+            rows = dict(list(pool.slots().items())[:2])
+            first, second = rows
+            pool.dump(prompts / "batch.json", {"slots": rows})
+            partial = json.dumps({first: [rows[first], {}, {"title": "탈락"}]})
+            with patch("pool.subprocess.run", side_effect=[
+                subprocess.CompletedProcess([], 0, output, "") for output in (partial, "bad json", "{}")
+            ]) as run:
+                with self.assertRaisesRegex(ValueError, "재작성 한도"):
+                    pool.generate(rows, prompts, work, "fixture", ["fixture"])
+                requests = [list(json.loads(c.kwargs["input"])["slots"]) for c in run.call_args_list]
+                self.assertEqual([[first, second], [second], [second]], requests)
+                self.assertFalse((work / "responses/batch.json").exists())
 
     def test_generate_resume_select_and_export(self):
         with tempfile.TemporaryDirectory() as tmp:
