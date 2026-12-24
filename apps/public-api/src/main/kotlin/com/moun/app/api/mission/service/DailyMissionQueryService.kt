@@ -18,8 +18,8 @@ class DailyMissionQueryService(
     fun getRecord(dailyMissionId: Long, memberId: Long): MissionRecordView {
         val daily = dailyMissions.findByIdAndMemberId(dailyMissionId, memberId)
             ?: throw DomainException(MissionErrorCode.MISSION_NOT_FOUND)
-        val mission = missions.findById(daily.missionId).orElseThrow()
-        return MissionRecordView(mission.title, records.findByDailyMissionId(daily.id)?.content)
+        val title = daily.snapshot?.title ?: missions.findById(daily.missionId).orElseThrow().title
+        return MissionRecordView(title, records.findByDailyMissionId(daily.id)?.content)
     }
 }
 

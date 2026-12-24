@@ -4,6 +4,7 @@ import com.moun.app.domain.mission.error.MissionErrorCode
 import com.moun.app.domain.saju.calculation.ganji.FiveElement
 import com.moun.app.support.error.DomainException
 import jakarta.persistence.Column
+import jakarta.persistence.Embedded
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
@@ -31,6 +32,8 @@ class DailyMission(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0,
+    @Embedded
+    val snapshot: MissionSnapshot? = null,
 ) {
     @Enumerated(EnumType.STRING)
     var status: DailyMissionStatus = DailyMissionStatus.ASSIGNED

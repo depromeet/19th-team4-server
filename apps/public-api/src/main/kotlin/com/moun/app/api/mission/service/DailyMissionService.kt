@@ -17,7 +17,7 @@ import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.member.repository.MemberRepository
 import com.moun.app.domain.mission.entity.DailyMission
 import com.moun.app.domain.mission.entity.DailyMissionStatus
-import com.moun.app.domain.mission.entity.Mission
+import com.moun.app.domain.mission.entity.MissionSnapshot
 import com.moun.app.domain.mission.entity.MissionRecord
 import com.moun.app.domain.mission.error.MissionErrorCode
 import com.moun.app.domain.mission.event.DailyMissionCompleted
@@ -60,7 +60,7 @@ class DailyMissionService(
 ) {
     fun getOrAssignSummary(memberId: Long, missionDate: LocalDate): DailyMissionSummary {
         val daily = getOrAssign(memberId, missionDate)
-        return DailyMissionSummary(daily.id, catalogEntry(daily).title, daily.missionDate, daily.status, daily.foundationElement)
+        return DailyMissionSummary(daily.id, assignedContent(daily).title, daily.missionDate, daily.status, daily.foundationElement)
     }
 
     fun getToday(memberId: Long): DailyMissionResponse = detail(getOrAssign(memberId, businessDay.today()))
@@ -134,6 +134,7 @@ class DailyMissionService(
                 memberId = memberId,
                 wishId = wish.id,
                 missionId = mission.id,
+                snapshot = MissionSnapshot.from(mission),
                 missionDate = date,
                 foundationElement = element,
                 sajuReason = MissionReasonTemplates.render(mission, time, reasonTone),
@@ -143,7 +144,7 @@ class DailyMissionService(
                 drawNo = drawNo,
             )
             dailyMissions.save(dailyMission).also { daily ->
-                if (drawNo == 1) firstRequest = writingRequest(daily, mission, wish.content)
+                if (drawNo == 1) firstRequest = writingRequest(daily, assignedContent(daily), wish.content)
             }
         })
         firstRequest?.let { request ->
@@ -187,7 +188,13 @@ class DailyMissionService(
                 previous.replace()
             }
             val mission = missions.save(candidate)
-            dailyMissions.save(DailyMission(memberId, wish.id, mission.id, date, element, drawNo = (previous?.drawNo ?: 0) + 1))
+            dailyMissions.save(
+                DailyMission(
+                    memberId, wish.id, mission.id, date, element,
+                    drawNo = (previous?.drawNo ?: 0) + 1,
+                    snapshot = MissionSnapshot.from(mission),
+                ),
+            )
         })
     }
 
@@ -209,7 +216,7 @@ class DailyMissionService(
         return if (firstId == null) latest else checkNotNull(latest)
     }
 
-    private fun writingRequest(daily: DailyMission, mission: Mission, wishContent: String) = WishLinkRequest(
+    private fun writingRequest(daily: DailyMission, mission: MissionSnapshot, wishContent: String) = WishLinkRequest(
         daily.memberId, daily.missionDate, daily.drawNo, daily.wishId, wishContent, requireNotNull(mission.code),
         MissionWritingBlock(mission.title, mission.description, requireNotNull(mission.means), mission.element.name, mission.writerHint),
     )
@@ -217,7 +224,7 @@ class DailyMissionService(
     private fun detail(initial: DailyMission): DailyMissionResponse {
         var daily = initial
         while (true) {
-            val mission = catalogEntry(daily)
+            val mission = assignedContent(daily)
             val needsLegacyReason = !properties.poolEnabled && daily.wishReason == null
             if ((mission.code == null && daily.sajuReason == null) || needsLegacyReason) {
                 val content = wishRepository.findById(daily.wishId).orElseThrow().content
@@ -269,7 +276,7 @@ class DailyMissionService(
         }
     }
 
-    private fun response(daily: DailyMission, mission: Mission, reason: WishReason) = DailyMissionResponse(
+    private fun response(daily: DailyMission, mission: MissionSnapshot, reason: WishReason) = DailyMissionResponse(
         daily.id, daily.missionDate, daily.status, daily.drawNo,
         if (daily.status == DailyMissionStatus.ASSIGNED) (properties.redraw.maxPerDay - daily.drawNo + 1).coerceAtLeast(0) else 0,
         MissionDetail(mission.code, mission.title, mission.element, mission.description, mission.durationMinutes, daily.recommendedTime ?: mission.recommendedTime, mission.illustrationUrl),
@@ -279,7 +286,8 @@ class DailyMissionService(
     private fun requireActiveWish(memberId: Long) =
         wishes.findActive(memberId) ?: throw DomainException(WishErrorCode.WISH_NOT_FOUND)
 
-    private fun catalogEntry(daily: DailyMission): Mission = missions.findById(daily.missionId).orElseThrow()
+    private fun assignedContent(daily: DailyMission): MissionSnapshot =
+        daily.snapshot ?: MissionSnapshot.from(missions.findById(daily.missionId).orElseThrow())
 
     private fun lockMember(memberId: Long) {
         members.findByIdForUpdate(memberId) ?: throw DomainException(MissionErrorCode.MISSION_NOT_FOUND)

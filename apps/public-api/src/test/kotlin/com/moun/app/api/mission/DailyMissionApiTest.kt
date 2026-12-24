@@ -112,6 +112,26 @@ class DailyMissionApiTest {
     fun cleanup() = DatabaseCleaner(dataSource, ReferenceTables.NAMES).clean()
 
     @Test
+    fun `catalog edits affect future draws but preserve home detail and completed stone history`() {
+        val first = missions.getToday(member.id)
+        jdbc.update("UPDATE mission SET updated_at = '2020-01-01' WHERE code = 'earth-color-01'")
+        val before = catalog.poolVersion().lastUpdated
+        jdbc.update(
+            """UPDATE mission SET title = '새 행동', description = '새 안내', duration_minutes = 3,
+               illustration_url = 'new.png' WHERE code = 'earth-color-01'""",
+        )
+        assertNotEquals(before, catalog.poolVersion().lastUpdated)
+        assertEquals(first, missions.getToday(member.id))
+        assertEquals(first.mission.name, missions.getOrAssignSummary(member.id, date).name)
+        assertEquals(listOf(first.mission.name), assignments.findRecentMissionTitles(member.id, date, date))
+        assertEquals(200, call("/${first.id}/complete", """{"record":"오늘 실천"}""").status)
+        assertEquals(first.mission.name, missionQuery.getRecord(first.id, member.id).name)
+
+        clock.now = clock.now.plusSeconds(86400)
+        assertEquals("새 행동", missions.getToday(member.id).mission.name)
+    }
+
+    @Test
     fun `pool defaults to excluding the previous fourteen days and allows a missing wish reason`() {
         val today = missions.getToday(member.id)
         assertNull(today.wishReason.text)
