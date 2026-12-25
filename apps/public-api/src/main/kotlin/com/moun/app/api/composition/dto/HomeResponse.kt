@@ -2,6 +2,7 @@ package com.moun.app.api.composition.dto
 
 import com.moun.app.api.stone.dto.StoneResponse
 import com.moun.app.domain.mission.entity.DailyMissionStatus
+import com.moun.app.domain.saju.calculation.ganji.FiveElement
 import java.time.LocalDate
 
 data class HomeResponse(
@@ -25,4 +26,5 @@ data class HomeMissionResponse(
     val name: String,
     val missionDate: LocalDate,
     val status: DailyMissionStatus,
+    val element: FiveElement,
 )

@@ -18,14 +18,23 @@ class Mission(
     val title: String,
     @Column(columnDefinition = "text")
     val description: String,
+    val code: String? = null,
+    val tone: String? = null,
+    val means: String? = null,
+    val writerHint: String? = null,
     val durationMinutes: Int? = null,
     val recommendedTime: String? = null,
+    val retiredAt: LocalDateTime? = null,
     val illustrationUrl: String? = null,
     val isActive: Boolean = true,
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0,
 ) {
+    @org.hibernate.annotations.UpdateTimestamp
+    lateinit var updatedAt: LocalDateTime
+        protected set
+
     @CreationTimestamp
     @Column(updatable = false)
     lateinit var createdAt: LocalDateTime

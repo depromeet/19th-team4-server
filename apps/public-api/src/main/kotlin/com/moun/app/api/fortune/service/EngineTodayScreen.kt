@@ -75,6 +75,7 @@ object EngineTodayScreen {
         },
         onHold = today.onHold.map { OnHoldResponse(EngineFieldPath.toApi(it.field), it.reasons, it.partial) },
         materials = today.materials,
+        dayTendency = today.missionKey?.dayTendency,
     )
 
     private const val DAY = 24 * 60

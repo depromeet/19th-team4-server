@@ -12,6 +12,8 @@ import java.time.LocalDate
 interface DailyMissionRepository : JpaRepository<DailyMission, Long> {
     fun findFirstByMemberIdAndMissionDateOrderByDrawNoDesc(memberId: Long, missionDate: LocalDate): DailyMission?
 
+    fun findByMemberIdAndMissionDateBetween(memberId: Long, from: LocalDate, through: LocalDate): List<DailyMission>
+
     fun findByIdAndMemberId(id: Long, memberId: Long): DailyMission?
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -20,7 +22,8 @@ interface DailyMissionRepository : JpaRepository<DailyMission, Long> {
 
     @Query(
         """
-        select mission.title from DailyMission m join Mission mission on mission.id = m.missionId
+        select coalesce(m.snapshot.title, mission.title) from DailyMission m
+        left join Mission mission on mission.id = m.missionId
         where m.memberId = :memberId and m.missionDate >= :from and m.missionDate <= :through
         """,
     )

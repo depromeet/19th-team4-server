@@ -8,6 +8,7 @@ import com.moun.app.api.wish.service.WishService
 import com.moun.app.api.wish.service.WishView
 import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.mission.entity.DailyMissionStatus
+import com.moun.app.domain.saju.calculation.ganji.FiveElement
 import com.moun.app.domain.stone.entity.StoneStatus
 import com.moun.app.domain.stone.entity.StoneType
 import com.moun.app.domain.wish.error.WishErrorCode
@@ -65,7 +66,7 @@ class HomeServiceTest {
         val receivedMission = StoneResponse(13, 9, StoneType.MISSION, StoneStatus.RECEIVED, null, "WOOD", 8, null, today, 2)
         every { stones.listForWish(9, 7) } returns listOf(stackedMission, receivedMission, foundation)
         every { missions.getOrAssignSummary(7, today) } returns
-            DailyMissionSummary(2, "산책", today, DailyMissionStatus.COMPLETED)
+            DailyMissionSummary(2, "산책", today, DailyMissionStatus.COMPLETED, FiveElement.WOOD)
 
         val home = service.get(7)
 
