@@ -19,6 +19,7 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.boot.testcontainers.context.ImportTestcontainers
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.jdbc.Sql
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
@@ -38,6 +39,7 @@ import kotlin.test.assertTrue
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ImportTestcontainers(MySqlTestContainer::class)
+@Sql("/stone-members.sql")
 class StoneApiTest {
     @LocalServerPort
     private var port: Int = 0
@@ -69,10 +71,7 @@ class StoneApiTest {
     private val client = HttpClient.newHttpClient()
 
     @BeforeEach
-    fun setUp() {
-        jdbc.update("INSERT INTO member (id, created_at, updated_at) VALUES (?, NOW(), NOW()), (2, NOW(), NOW())", owner)
-        startWish(wish, owner)
-    }
+    fun setUp() = startWish(wish, owner)
 
     @AfterEach
     fun tearDown() = DatabaseCleaner(dataSource, ReferenceTables.NAMES).clean()

@@ -7,6 +7,8 @@ import com.moun.app.client.sociallogin.config.SocialLoginProperties
 import com.moun.app.client.sociallogin.error.InvalidSocialCredentialException
 import com.moun.app.client.sociallogin.error.SocialProviderException
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
@@ -59,16 +61,18 @@ class KakaoLoginClientTest {
         server.verify()
     }
 
-    @Test
-    fun `다른 회원 번호나 미연결 이외의 오류는 연결 해제 성공으로 보지 않는다`() {
+    @ParameterizedTest
+    @CsvSource(
+        """OK, '{"id":456}'""",
+        """BAD_REQUEST, '{"code":-2}'""",
+        "BAD_GATEWAY, ''",
+    )
+    fun `다른 회원 번호나 미연결 이외의 오류는 연결 해제 성공으로 보지 않는다`(status: HttpStatus, body: String) {
         server.expect(requestTo(KakaoLoginClient.UNLINK_URL))
-            .andRespond(withSuccess("""{"id":456}""", MediaType.APPLICATION_JSON))
-        server.expect(requestTo(KakaoLoginClient.UNLINK_URL))
-            .andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON).body("""{"code":-2}"""))
-        server.expect(requestTo(KakaoLoginClient.UNLINK_URL))
-            .andRespond(withStatus(HttpStatus.BAD_GATEWAY))
+            .andRespond(withStatus(status).contentType(MediaType.APPLICATION_JSON).body(body))
 
-        repeat(3) { assertFailsWith<SocialProviderException> { client.unlink("123") } }
+        val error = assertFailsWith<SocialProviderException> { client.unlink("123") }
+        assertContains(error.message!!, "status=${status.value()}")
         server.verify()
     }
 

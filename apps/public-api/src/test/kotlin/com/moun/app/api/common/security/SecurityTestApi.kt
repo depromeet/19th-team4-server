@@ -25,18 +25,21 @@ class SecurityTestApi(
 
     fun delete(path: String, authorization: String? = null) = send(request(path, authorization).DELETE())
 
+    fun deleteAsync(path: String, authorization: String) =
+        client.sendAsync(request(path, authorization).DELETE().build(), HttpResponse.BodyHandlers.ofString())
+
     fun post(path: String, json: String, authorization: String? = null) = send(
         request(path, authorization)
             .POST(HttpRequest.BodyPublishers.ofString(json))
             .header("Content-Type", "application/json"),
     )
 
-    fun preflight(path: String, origin: String) = send(
+    fun preflight(path: String, origin: String, method: String = "GET", headers: String = "authorization") = send(
         request(path, null)
             .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
             .header("Origin", origin)
-            .header("Access-Control-Request-Method", "GET")
-            .header("Access-Control-Request-Headers", "authorization"),
+            .header("Access-Control-Request-Method", method)
+            .header("Access-Control-Request-Headers", headers),
     )
 
     private fun request(path: String, authorization: String?): HttpRequest.Builder =

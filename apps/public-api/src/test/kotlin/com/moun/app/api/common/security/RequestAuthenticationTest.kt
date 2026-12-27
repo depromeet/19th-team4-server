@@ -132,12 +132,16 @@ class RequestAuthenticationTest {
     @Test
     fun `탈퇴는 로그인한 회원만 본문 없이 요청하고 204로 응답한다`() {
         api.delete("/me").assertError(401, "MISSING_ACCESS_TOKEN")
-        val operation = api.get("/v3/api-docs").body["paths"]["/me"]["delete"]
+        val me = api.get("/v3/api-docs").body["paths"]["/me"]
+        val operation = me["delete"]
+        val unauthorized = operation["responses"]["401"]
+        assertTrue(unauthorized?.has("content") == true, me.toString())
+        assertEquals(me["get"]["responses"]["401"], unauthorized)
+        assertEquals("#/components/schemas/ApiErrorResponse", unauthorized["content"].single()["schema"]["\$ref"].asString())
         assertEquals("deleteMe", operation["operationId"].asString())
         assertTrue(operation["parameters"]?.isEmpty ?: true, operation.toString())
         assertFalse(operation.has("requestBody"))
         assertFalse(operation["responses"]["204"].has("content"))
-        assertTrue(operation["responses"].has("401"))
     }
 
     @Test

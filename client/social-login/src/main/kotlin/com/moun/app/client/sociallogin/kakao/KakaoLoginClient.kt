@@ -37,14 +37,13 @@ internal class KakaoLoginClient(
             .contentType(MediaType.APPLICATION_FORM_URLENCODED)
             .body(form)
             .exchangeForRequiredValue { _, response ->
-                val status = response.statusCode
-                // 연결 해제 후 DB 커밋이 실패해 재시도하면 이미 연결이 끊겨 있다.
-                if (status == HttpStatus.BAD_REQUEST && response.bodyTo(KakaoError::class.java)?.code == -101) {
-                    return@exchangeForRequiredValue Unit
+                val success = when (response.statusCode) {
+                    HttpStatus.OK -> response.bodyTo(KakaoUserResponse::class.java)?.id?.toString() == providerUserId
+                    // -101은 이미 연결이 끊긴 계정이다.
+                    HttpStatus.BAD_REQUEST -> response.bodyTo(KakaoError::class.java)?.code == -101
+                    else -> false
                 }
-                if (status != HttpStatus.OK || response.bodyTo(KakaoUserResponse::class.java)?.id?.toString() != providerUserId) {
-                    throw SocialProviderException("카카오 연결 해제 실패: status=${status.value()}")
-                }
+                if (!success) throw SocialProviderException("카카오 연결 해제 실패: status=${response.statusCode.value()}")
             }
     }
 

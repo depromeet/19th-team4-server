@@ -1,4 +1,3 @@
--- 행 ID를 회원 ID와 맞춰 어느 회원의 기록이 남았는지 확인한다.
 INSERT INTO member (id, created_at, updated_at) VALUES (1, NOW(), NOW()), (2, NOW(), NOW());
 
 INSERT INTO saju_analysis

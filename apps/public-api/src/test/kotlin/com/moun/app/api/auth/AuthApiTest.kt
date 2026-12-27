@@ -16,12 +16,7 @@ import org.springframework.boot.testcontainers.context.ImportTestcontainers
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.test.context.bean.override.convention.TestBean
-import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.security.MessageDigest
 import java.time.LocalDateTime
 import java.util.HexFormat
@@ -55,7 +50,6 @@ class AuthApiTest {
 
     private val kakao get() = kakaoLoginClient as FakeSocialLoginClient
 
-    private val client = HttpClient.newHttpClient()
     private val api by lazy { SecurityTestApi(port, jsonMapper) }
 
     @AfterEach
@@ -99,7 +93,7 @@ class AuthApiTest {
     fun `벤더가 인가 코드를 거절하면 401 AUTH_SOCIAL_LOGIN_FAILED다`() {
         kakao.failure = InvalidSocialCredentialException(SocialProvider.KAKAO, "인가 코드 거절")
 
-        assertError(login(), 401, "AUTH_SOCIAL_LOGIN_FAILED")
+        login().assertError(401, "AUTH_SOCIAL_LOGIN_FAILED")
         assertEquals(0, count("member"))
     }
 
@@ -107,23 +101,25 @@ class AuthApiTest {
     fun `벤더 장애는 500 INTERNAL_ERROR다`() {
         kakao.failure = IllegalStateException("벤더 응답 없음")
 
-        assertError(login(), 500, "INTERNAL_ERROR")
+        login().assertError(500, "INTERNAL_ERROR")
     }
 
     @Test
     fun `허용한 origin에서만 브라우저가 인증 API를 부를 수 있다`() {
+        fun preflight(origin: String) = api.preflight("/auth/login", origin, "POST", "content-type")
+
         val allowed = preflight("http://localhost:3000")
 
-        assertEquals(200, allowed.statusCode())
-        assertEquals("http://localhost:3000", allowed.headers().firstValue("Access-Control-Allow-Origin").orElse(null))
-        assertEquals(403, preflight("https://not-allowed.example").statusCode())
+        assertEquals(200, allowed.status)
+        assertEquals("http://localhost:3000", allowed.headers.firstValue("Access-Control-Allow-Origin").orElse(null))
+        assertEquals(403, preflight("https://not-allowed.example").status)
     }
 
     @Test
     fun `지원하지 않는 provider나 빠진 필드는 400 INVALID_INPUT이다`() {
-        assertError(call("/auth/login", """{"provider":"GOOGLE","code":"c","redirectUri":"r","state":"s"}"""), 400, "INVALID_INPUT")
-        assertError(call("/auth/login", """{"provider":"KAKAO","redirectUri":"r","state":"s"}"""), 400, "INVALID_INPUT")
-        assertError(call("/auth/login", """{"provider":"KAKAO","code":" ","redirectUri":"r","state":"s"}"""), 400, "INVALID_INPUT")
+        api.post("/auth/login", """{"provider":"GOOGLE","code":"c","redirectUri":"r","state":"s"}""").assertError(400, "INVALID_INPUT")
+        api.post("/auth/login", """{"provider":"KAKAO","redirectUri":"r","state":"s"}""").assertError(400, "INVALID_INPUT")
+        api.post("/auth/login", """{"provider":"KAKAO","code":" ","redirectUri":"r","state":"s"}""").assertError(400, "INVALID_INPUT")
     }
 
     @Test
@@ -143,7 +139,7 @@ class AuthApiTest {
         assertEquals(200, result.status, result.raw)
         val second = result.body["data"]
         assertEquals(memberIdOf(first["accessToken"].asString()), memberIdOf(second["accessToken"].asString()))
-        assertError(refresh(first["refreshToken"].asString()), 401, "AUTH_REFRESH_TOKEN_INVALID")
+        refresh(first["refreshToken"].asString()).assertError(401, "AUTH_REFRESH_TOKEN_INVALID")
         assertEquals(200, refresh(second["refreshToken"].asString()).status)
     }
 
@@ -160,12 +156,12 @@ class AuthApiTest {
 
     @Test
     fun `없거나 만료된 Refresh Token은 401 AUTH_REFRESH_TOKEN_INVALID다`() {
-        assertError(refresh("unknown-refresh-token"), 401, "AUTH_REFRESH_TOKEN_INVALID")
+        refresh("unknown-refresh-token").assertError(401, "AUTH_REFRESH_TOKEN_INVALID")
 
         val refreshToken = login().body["data"]["refreshToken"].asString()
         jdbcTemplate.update("UPDATE refresh_token SET expires_at = ?", LocalDateTime.now().minusSeconds(1))
 
-        assertError(refresh(refreshToken), 401, "AUTH_REFRESH_TOKEN_INVALID")
+        refresh(refreshToken).assertError(401, "AUTH_REFRESH_TOKEN_INVALID")
     }
 
     @Test
@@ -187,7 +183,7 @@ class AuthApiTest {
         assertEquals(1, count("refresh_token"))
         assertEquals(200, api.get("/me", "Bearer " + other["accessToken"].asString()).status)
         for (tokens in listOf(first, second)) {
-            assertError(refresh(tokens["refreshToken"].asString()), 401, "AUTH_REFRESH_TOKEN_INVALID")
+            refresh(tokens["refreshToken"].asString()).assertError(401, "AUTH_REFRESH_TOKEN_INVALID")
         }
         api.delete("/me", bearer).assertError(401, "INVALID_ACCESS_TOKEN")
         assertEquals(1, kakao.unlinked.size)
@@ -200,12 +196,7 @@ class AuthApiTest {
     @Test
     fun `동시에 탈퇴해도 한 요청만 연결을 해제한다`() {
         val token = login().body["data"]["accessToken"].asString()
-        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/me"))
-            .header("Authorization", "Bearer $token")
-            .DELETE()
-            .build()
-
-        val requests = List(2) { client.sendAsync(request, HttpResponse.BodyHandlers.ofString()) }
+        val requests = List(2) { api.deleteAsync("/me", "Bearer $token") }
 
         assertEquals(listOf(204, 401), requests.map { it.get(10, TimeUnit.SECONDS).statusCode() }.sorted())
         assertEquals(listOf("user-1"), kakao.unlinked)
@@ -234,7 +225,7 @@ class AuthApiTest {
 
         assertEquals(200, result.status, result.raw)
         assertTrue(result.body["data"].isNull, result.raw)
-        assertError(refresh(refreshToken), 401, "AUTH_REFRESH_TOKEN_INVALID")
+        refresh(refreshToken).assertError(401, "AUTH_REFRESH_TOKEN_INVALID")
     }
 
     @Test
@@ -244,17 +235,13 @@ class AuthApiTest {
 
     @Test
     fun `재발급과 로그아웃에 Refresh Token이 없으면 400 INVALID_INPUT이다`() {
-        assertError(call("/auth/refresh", "{}"), 400, "INVALID_INPUT")
-        assertError(call("/auth/logout", """{"refreshToken":" "}"""), 400, "INVALID_INPUT")
+        api.post("/auth/refresh", "{}").assertError(400, "INVALID_INPUT")
+        api.post("/auth/logout", """{"refreshToken":" "}""").assertError(400, "INVALID_INPUT")
     }
 
     @Test
     fun `인증 API는 Swagger 문서에 토큰 없이 부르는 API로 나온다`() {
-        val response = client.send(
-            HttpRequest.newBuilder(URI.create("http://localhost:$port/v3/api-docs")).build(),
-            HttpResponse.BodyHandlers.ofString(),
-        )
-        val paths = jsonMapper.readTree(response.body())["paths"]
+        val paths = api.get("/v3/api-docs").body["paths"]
 
         listOf("/auth/login", "/auth/refresh", "/auth/logout").forEach { path ->
             val operation = paths[path]["post"]
@@ -263,37 +250,11 @@ class AuthApiTest {
         }
     }
 
-    private data class Result(val status: Int, val body: JsonNode, val raw: String)
+    private fun login() = api.post("/auth/login", """{"provider":"KAKAO","code":"c","redirectUri":"r","state":"s"}""")
 
-    private fun login() = call("/auth/login", """{"provider":"KAKAO","code":"c","redirectUri":"r","state":"s"}""")
+    private fun refresh(refreshToken: String) = api.post("/auth/refresh", """{"refreshToken":"$refreshToken"}""")
 
-    private fun refresh(refreshToken: String) = call("/auth/refresh", """{"refreshToken":"$refreshToken"}""")
-
-    private fun logout(refreshToken: String) = call("/auth/logout", """{"refreshToken":"$refreshToken"}""")
-
-    private fun call(path: String, json: String): Result {
-        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
-            .POST(HttpRequest.BodyPublishers.ofString(json))
-            .header("Content-Type", "application/json")
-            .build()
-        val response = client.send(request, HttpResponse.BodyHandlers.ofString())
-        return Result(response.statusCode(), jsonMapper.readTree(response.body()), response.body())
-    }
-
-    private fun preflight(origin: String): HttpResponse<String> {
-        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/auth/login"))
-            .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
-            .header("Origin", origin)
-            .header("Access-Control-Request-Method", "POST")
-            .header("Access-Control-Request-Headers", "content-type")
-            .build()
-        return client.send(request, HttpResponse.BodyHandlers.ofString())
-    }
-
-    private fun assertError(result: Result, status: Int, code: String) {
-        assertEquals(status, result.status, result.raw)
-        assertEquals(code, result.body["code"].asString(), result.raw)
-    }
+    private fun logout(refreshToken: String) = api.post("/auth/logout", """{"refreshToken":"$refreshToken"}""")
 
     private fun memberIdOf(accessToken: String): Long =
         NimbusJwtDecoder.withSecretKey(accessTokenKey).build().decode(accessToken).subject!!.toLong()
