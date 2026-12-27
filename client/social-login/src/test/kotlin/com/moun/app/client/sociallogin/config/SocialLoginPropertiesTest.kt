@@ -17,10 +17,12 @@ class SocialLoginPropertiesTest {
         runner.withPropertyValues(
             "social-login.kakao.client-id=kakao-client-id",
             "social-login.kakao.client-secret=",
+            "social-login.kakao.admin-key=",
         ).run { context ->
             val failure = assertNotNull(context.startupFailure)
             val cause = assertIs<BindValidationException>(generateSequence(failure) { it.cause }.last())
-            assertEquals(setOf("kakao.clientSecret"), cause.validationErrors.allErrors.map { (it as FieldError).field }.toSet())
+            val errors = cause.validationErrors.allErrors.map { (it as FieldError).field }.toSet()
+            assertEquals(setOf("kakao.clientSecret", "kakao.adminKey"), errors)
         }
     }
 

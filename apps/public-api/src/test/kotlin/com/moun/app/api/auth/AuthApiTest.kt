@@ -1,5 +1,6 @@
 package com.moun.app.api.auth
 
+import com.moun.app.api.common.security.SecurityTestApi
 import com.moun.app.client.sociallogin.SocialLoginClient
 import com.moun.app.client.sociallogin.SocialProvider
 import com.moun.app.client.sociallogin.error.InvalidSocialCredentialException
@@ -24,6 +25,7 @@ import java.net.http.HttpResponse
 import java.security.MessageDigest
 import java.time.LocalDateTime
 import java.util.HexFormat
+import java.util.concurrent.TimeUnit
 import javax.crypto.SecretKey
 import javax.sql.DataSource
 import kotlin.test.assertEquals
@@ -54,6 +56,7 @@ class AuthApiTest {
     private val kakao get() = kakaoLoginClient as FakeSocialLoginClient
 
     private val client = HttpClient.newHttpClient()
+    private val api by lazy { SecurityTestApi(port, jsonMapper) }
 
     @AfterEach
     fun tearDown() {
@@ -163,6 +166,64 @@ class AuthApiTest {
         jdbcTemplate.update("UPDATE refresh_token SET expires_at = ?", LocalDateTime.now().minusSeconds(1))
 
         assertError(refresh(refreshToken), 401, "AUTH_REFRESH_TOKEN_INVALID")
+    }
+
+    @Test
+    fun `탈퇴하면 본인 계정과 모든 세션이 사라지고 재가입해도 기존 토큰을 쓸 수 없다`() {
+        val first = login().body["data"]
+        val second = login().body["data"]
+        val bearer = "Bearer " + first["accessToken"].asString()
+        val memberId = memberIdOf(first["accessToken"].asString())
+        kakao.providerUserId = "other"
+        val other = login().body["data"]
+
+        val deleted = api.delete("/me", bearer)
+
+        assertEquals(204, deleted.status, deleted.raw)
+        assertEquals("", deleted.raw)
+        assertEquals(listOf("user-1"), kakao.unlinked)
+        assertEquals(1, count("member"))
+        assertEquals(1, count("social_account"))
+        assertEquals(1, count("refresh_token"))
+        assertEquals(200, api.get("/me", "Bearer " + other["accessToken"].asString()).status)
+        for (tokens in listOf(first, second)) {
+            assertError(refresh(tokens["refreshToken"].asString()), 401, "AUTH_REFRESH_TOKEN_INVALID")
+        }
+        api.delete("/me", bearer).assertError(401, "INVALID_ACCESS_TOKEN")
+        assertEquals(1, kakao.unlinked.size)
+
+        kakao.providerUserId = "user-1"
+        assertNotEquals(memberId, memberIdOf(login().body["data"]["accessToken"].asString()))
+        api.get("/me", bearer).assertError(401, "INVALID_ACCESS_TOKEN")
+    }
+
+    @Test
+    fun `동시에 탈퇴해도 한 요청만 연결을 해제한다`() {
+        val token = login().body["data"]["accessToken"].asString()
+        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/me"))
+            .header("Authorization", "Bearer $token")
+            .DELETE()
+            .build()
+
+        val requests = List(2) { client.sendAsync(request, HttpResponse.BodyHandlers.ofString()) }
+
+        assertEquals(listOf(204, 401), requests.map { it.get(10, TimeUnit.SECONDS).statusCode() }.sorted())
+        assertEquals(listOf("user-1"), kakao.unlinked)
+    }
+
+    @Test
+    fun `연결 해제에 실패하면 계정과 세션을 유지하고 다시 탈퇴할 수 있다`() {
+        val tokens = login().body["data"]
+        val bearer = "Bearer " + tokens["accessToken"].asString()
+        kakao.failure = IllegalStateException("벤더 응답 없음")
+
+        api.delete("/me", bearer).assertError(500, "INTERNAL_ERROR")
+        assertEquals(1, count("social_account"))
+        assertEquals(200, refresh(tokens["refreshToken"].asString()).status)
+
+        kakao.failure = null
+        assertEquals(204, api.delete("/me", bearer).status)
+        assertEquals(0, count("member"))
     }
 
     @Test

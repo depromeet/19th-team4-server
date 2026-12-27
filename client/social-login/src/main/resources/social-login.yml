@@ -4,6 +4,7 @@ social-login:
   kakao:
     client-id: ${KAKAO_CLIENT_ID:}
     client-secret: ${KAKAO_CLIENT_SECRET:}
+    admin-key: ${KAKAO_ADMIN_KEY:}
 
 ---
 spring:
@@ -14,3 +15,4 @@ social-login:
   kakao:
     client-id: ${KAKAO_CLIENT_ID:local-kakao-client-id}
     client-secret: ${KAKAO_CLIENT_SECRET:local-kakao-client-secret}
+    admin-key: ${KAKAO_ADMIN_KEY:local-kakao-admin-key}

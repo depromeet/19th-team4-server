@@ -1,5 +1,6 @@
 package com.moun.app.api.common.security
 
+import com.moun.app.domain.member.repository.MemberRepository
 import com.moun.app.support.web.error.ApiErrorResponseWriter
 import jakarta.servlet.DispatcherType
 import org.springframework.context.annotation.Bean
@@ -15,7 +16,7 @@ import org.springframework.security.web.util.matcher.OrRequestMatcher
 import org.springframework.security.web.util.matcher.RequestMatcher
 
 @Configuration(proxyBeanMethods = false)
-class SecurityConfig {
+class SecurityConfig(private val members: MemberRepository) {
     @Bean
     fun securityFilterChain(http: HttpSecurity, jwtDecoder: JwtDecoder, writer: ApiErrorResponseWriter): SecurityFilterChain {
         val entryPoint = ApiAuthenticationEntryPoint(writer)
@@ -32,7 +33,7 @@ class SecurityConfig {
             }
             .oauth2ResourceServer { resourceServer ->
                 resourceServer.bearerTokenResolver(bearerTokenResolver())
-                resourceServer.jwt { it.decoder(jwtDecoder).jwtAuthenticationConverter(AuthMemberConverter()) }
+                resourceServer.jwt { it.decoder(jwtDecoder).jwtAuthenticationConverter(AuthMemberConverter(members)) }
                 resourceServer.authenticationEntryPoint(entryPoint)
                 resourceServer.accessDeniedHandler(accessDeniedHandler)
             }

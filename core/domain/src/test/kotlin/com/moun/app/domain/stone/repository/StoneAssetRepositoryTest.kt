@@ -10,6 +10,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase
 import org.springframework.boot.testcontainers.context.ImportTestcontainers
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.test.context.jdbc.Sql
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
@@ -19,6 +20,7 @@ import kotlin.test.assertTrue
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportTestcontainers(MySqlTestContainer::class)
+@Sql(statements = ["INSERT INTO member (id, created_at, updated_at) VALUES (10, NOW(), NOW())"])
 class StoneAssetRepositoryTest {
     @Autowired
     lateinit var repository: StoneAssetRepository

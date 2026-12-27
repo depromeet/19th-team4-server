@@ -69,7 +69,10 @@ class StoneApiTest {
     private val client = HttpClient.newHttpClient()
 
     @BeforeEach
-    fun setUp() = startWish(wish, owner)
+    fun setUp() {
+        jdbc.update("INSERT INTO member (id, created_at, updated_at) VALUES (?, NOW(), NOW()), (2, NOW(), NOW())", owner)
+        startWish(wish, owner)
+    }
 
     @AfterEach
     fun tearDown() = DatabaseCleaner(dataSource, ReferenceTables.NAMES).clean()

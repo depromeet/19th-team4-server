@@ -23,6 +23,8 @@ class SecurityTestApi(
 
     fun get(path: String, authorization: String? = null) = send(request(path, authorization).GET())
 
+    fun delete(path: String, authorization: String? = null) = send(request(path, authorization).DELETE())
+
     fun post(path: String, json: String, authorization: String? = null) = send(
         request(path, authorization)
             .POST(HttpRequest.BodyPublishers.ofString(json))

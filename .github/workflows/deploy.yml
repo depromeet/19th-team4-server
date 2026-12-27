@@ -135,6 +135,7 @@ jobs:
           AUTH_ACCESS_TOKEN_SECRET: ${{ secrets.AUTH_ACCESS_TOKEN_SECRET }}
           KAKAO_CLIENT_ID: ${{ vars.KAKAO_CLIENT_ID }}
           KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
+          KAKAO_ADMIN_KEY: ${{ secrets.KAKAO_ADMIN_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           STONE_ASSET_BASE_URL: ${{ vars.STONE_ASSET_BASE_URL }}
           MISSION_POOL_ENABLED: ${{ vars.MISSION_POOL_ENABLED }}
@@ -147,7 +148,7 @@ jobs:
           names=(
             MYSQL_ROOT_PASSWORD DB_USERNAME DB_PASSWORD BACKUP_BUCKET
             CORS_ALLOWED_ORIGINS
-            AUTH_ACCESS_TOKEN_SECRET KAKAO_CLIENT_ID KAKAO_CLIENT_SECRET
+            AUTH_ACCESS_TOKEN_SECRET KAKAO_CLIENT_ID KAKAO_CLIENT_SECRET KAKAO_ADMIN_KEY
           )
           for name in "${names[@]}"; do
             value="${!name}"

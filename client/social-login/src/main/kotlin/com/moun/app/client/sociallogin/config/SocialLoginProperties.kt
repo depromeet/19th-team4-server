@@ -16,5 +16,7 @@ internal class SocialLoginProperties(
         val clientId: String,
         @field:NotBlank
         val clientSecret: String,
+        @field:NotBlank
+        val adminKey: String,
     )
 }

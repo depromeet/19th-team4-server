@@ -32,7 +32,45 @@ import kotlin.test.assertNull
 class KakaoLoginClientTest {
     private val builder = RestClient.builder()
     private val server = MockRestServiceServer.bindTo(builder).build()
-    private val client = KakaoLoginClient(builder.build(), SocialLoginProperties.Kakao(CLIENT_ID, CLIENT_SECRET))
+    private val client = KakaoLoginClient(builder.build(), SocialLoginProperties.Kakao(CLIENT_ID, CLIENT_SECRET, "test-admin-key"))
+
+    @Test
+    fun `앱 어드민 키와 카카오 회원 번호로 연결을 해제한다`() {
+        val form = LinkedMultiValueMap<String, String>().apply {
+            add("target_id_type", "user_id")
+            add("target_id", "123")
+        }
+        server.expect(requestTo(KakaoLoginClient.UNLINK_URL))
+            .andExpect(method(HttpMethod.POST))
+            .andExpect(header(HttpHeaders.AUTHORIZATION, "KakaoAK test-admin-key"))
+            .andExpect(content().formData(form))
+            .andRespond(withSuccess("""{"id":123}""", MediaType.APPLICATION_JSON))
+
+        client.unlink("123")
+        server.verify()
+    }
+
+    @Test
+    fun `이미 연결이 끊긴 계정이면 탈퇴를 계속할 수 있다`() {
+        server.expect(requestTo(KakaoLoginClient.UNLINK_URL))
+            .andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON).body("""{"code":-101}"""))
+
+        client.unlink("123")
+        server.verify()
+    }
+
+    @Test
+    fun `다른 회원 번호나 미연결 이외의 오류는 연결 해제 성공으로 보지 않는다`() {
+        server.expect(requestTo(KakaoLoginClient.UNLINK_URL))
+            .andRespond(withSuccess("""{"id":456}""", MediaType.APPLICATION_JSON))
+        server.expect(requestTo(KakaoLoginClient.UNLINK_URL))
+            .andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON).body("""{"code":-2}"""))
+        server.expect(requestTo(KakaoLoginClient.UNLINK_URL))
+            .andRespond(withStatus(HttpStatus.BAD_GATEWAY))
+
+        repeat(3) { assertFailsWith<SocialProviderException> { client.unlink("123") } }
+        server.verify()
+    }
 
     @Test
     fun `인가 코드를 토큰으로 바꾸고 회원 번호를 가져온다`() {

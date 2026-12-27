@@ -8,6 +8,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase
 import org.springframework.boot.testcontainers.context.ImportTestcontainers
 import org.springframework.data.domain.Limit
+import org.springframework.test.context.jdbc.Sql
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
@@ -20,6 +21,7 @@ class StoneRepositoryTest {
     lateinit var repository: StoneRepository
 
     @Test
+    @Sql(statements = ["INSERT INTO member (id, created_at, updated_at) VALUES (10, NOW(), NOW())"])
     fun `최근 미션돌 번호를 새것부터 개수만큼 읽고 주춧돌과 다른 소원은 뺀다`() {
         repository.save(Stone.foundation(WISH, MEMBER, "WOOD", 3, DAY, NOW))
         listOf(5, 9, 5, 30, 7).forEachIndexed { index, assetNo -> mission(WISH, index + 1L, assetNo) }

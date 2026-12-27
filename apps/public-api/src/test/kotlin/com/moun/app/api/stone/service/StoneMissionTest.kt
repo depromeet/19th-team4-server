@@ -1,5 +1,7 @@
 package com.moun.app.api.stone.service
 
+import com.moun.app.domain.member.entity.Member
+import com.moun.app.domain.member.repository.MemberRepository
 import com.moun.app.domain.mission.event.DailyMissionCompleted
 import com.moun.app.domain.stone.entity.StoneStatus
 import com.moun.app.domain.stone.entity.StoneType
@@ -27,6 +29,9 @@ import kotlin.test.assertTrue
 @ImportTestcontainers(MySqlTestContainer::class)
 class StoneMissionTest {
     @Autowired
+    lateinit var members: MemberRepository
+
+    @Autowired
     lateinit var publisher: ApplicationEventPublisher
 
     @Autowired
@@ -44,6 +49,7 @@ class StoneMissionTest {
     @Test
     @Transactional
     fun `실천 완료 이벤트를 재발행해도 받은 미션돌이 하나만 남는다`() {
+        val event = mission(members.save(Member()).id)
         publisher.publishEvent(event)
         val original = service.getByDailyMissionId(event.dailyMissionId, event.memberId)
         publisher.publishEvent(event.copy(element = "FIRE"))
@@ -61,24 +67,25 @@ class StoneMissionTest {
         assertTrue(restored.assetNo in 1..107)
         assertNull(restored.stackOrder)
         assertNull(stones.findById(restored.id).orElseThrow().stackedAt)
-        val error = assertFailsWith<DomainException> { service.getByDailyMissionId(event.dailyMissionId, 2L) }
+        val other = members.save(Member())
+        val error = assertFailsWith<DomainException> { service.getByDailyMissionId(event.dailyMissionId, other.id) }
         assertEquals(StoneErrorCode.STONE_NOT_FOUND, error.errorCode)
     }
 
     @Test
     fun `같은 개운법에 두 번째 돌을 저장하면 발행 트랜잭션이 롤백된다`() {
+        var memberId = 0L
         assertFailsWith<DataIntegrityViolationException> {
             TransactionTemplate(transactionManager).executeWithoutResult {
-                publisher.publishEvent(event)
-                publisher.publishEvent(event.copy(memberId = 2L))
+                memberId = members.save(Member()).id
+                publisher.publishEvent(mission(memberId))
+                publisher.publishEvent(mission(members.save(Member()).id))
             }
         }
 
-        val error = assertFailsWith<DomainException> { service.getByDailyMissionId(event.dailyMissionId, event.memberId) }
+        val error = assertFailsWith<DomainException> { service.getByDailyMissionId(101L, memberId) }
         assertEquals(StoneErrorCode.STONE_NOT_FOUND, error.errorCode)
     }
 
-    private companion object {
-        val event = DailyMissionCompleted(101L, 1L, 1L, "WOOD", LocalDate.of(2026, 12, 11))
-    }
+    private fun mission(memberId: Long) = DailyMissionCompleted(101L, 1L, memberId, "WOOD", LocalDate.of(2026, 12, 11))
 }
