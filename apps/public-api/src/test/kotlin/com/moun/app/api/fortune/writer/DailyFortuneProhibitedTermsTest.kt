@@ -29,17 +29,17 @@ class DailyFortuneProhibitedTermsTest {
     }
 
     @Test
-    fun `오늘의 운세 글 금지어 목록은 엔진 풀이 말을 막고 십신 이름이 든 흔한 말은 받는다`() {
+    fun `오늘의 운세 글 금지어 목록은 엔진 풀이 말을 막고 흔한 말은 받는다`() {
         val configuration = DailyFortuneWriterConfig()
         val configured = configuration.generatedTextChecker(configuration.prohibitedTermPolicyProvider())
         val rule = GeneratedTextRule(6, 20)
 
-        listOf("글자", "작용", "기운", "오행", "십신", "상생", "상극", "운이", "투자", "굿판", "채워 줘요").forEach { word ->
+        listOf("글자", "작용", "기운", "오행", "십신", "상극", "운이", "투자", "부적을", "굿판", "채워 줘요").forEach { word ->
             assertEquals(Reason.PROHIBITED_TERM, configured.check(filler(8) + word, rule)?.reason, word)
         }
         listOf(
             "회의 예정인 안건", "일관성", "필요한 서류", "굿즈", "부족한 잠", "일정관리", "개인성과",
-            "상관없어요", "바쁜 편인데", "감정인지",
+            "상관없어요", "바쁜 편인데", "감정인지", "일상생활", "다음주를", "부적절한 농담", "부적합",
         ).forEach { phrase ->
             assertNull(configured.check(filler(6) + " " + phrase, rule), phrase)
         }

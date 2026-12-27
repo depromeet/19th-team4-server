@@ -67,7 +67,6 @@ object DailyFortuneProhibitedTerms {
                     "운전",
                     "수영",
                     "등산",
-                    "음주",
                     "흡연",
                     "촛불",
                     "높은 곳",
@@ -116,7 +115,7 @@ object DailyFortuneProhibitedTerms {
             ProhibitedTermCategory(
                 id = "superstition",
                 terms = listOf(
-                    "부적",
+                    "부적을",
                     "굿판",
                     "화분",
                     "어항",
@@ -153,7 +152,6 @@ object DailyFortuneProhibitedTerms {
                     "기운",
                     "오행",
                     "십신",
-                    "상생",
                     "상극",
                 ),
                 alternatives = listOf(
