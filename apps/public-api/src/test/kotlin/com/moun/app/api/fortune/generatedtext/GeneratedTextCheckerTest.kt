@@ -91,6 +91,20 @@ class GeneratedTextCheckerTest {
     }
 
     @Test
+    fun `정한 문장 수를 넘으면 떨어지고 소수점과 말줄임표에서는 문장을 나누지 않는다`() {
+        val one = GeneratedTextRule(6, 40, maxSentences = 1)
+        val two = GeneratedTextRule(6, 40, maxSentences = 2)
+
+        listOf("시험을 봐요. 가가가요.", "시험을 볼까요? 가가가요", "시험을 봐요!  가가가요.").forEach { text ->
+            assertEquals(Reason.SENTENCE_COUNT, checker.check(text, one)?.reason, text)
+            assertNull(checker.check(text, two), text)
+            assertNull(checker.check(text, GeneratedTextRule(6, 40)), text)
+        }
+        assertEquals(Reason.SENTENCE_COUNT, checker.check("시험을 봐요. 가가요. 나나요.", two)?.reason)
+        listOf("시험을 1.5배로 봐요.", "시험을 보고… 가가가요.", "시험을 봐요?!").forEach { assertNull(checker.check(it, one), it) }
+    }
+
+    @Test
     fun `꼭 들어갈 낱말이 하나라도 빠지면 떨어지고 빠진 낱말을 함께 준다`() {
         val required = listOf("시험", "나나")
 

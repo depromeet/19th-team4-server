@@ -109,6 +109,7 @@ class DailyFortunePrompt(private val prohibitedTermPolicyProvider: ProhibitedTer
             Reason.EMPTY -> "비어 있었다"
             Reason.LENGTH -> "글자 수가 허용 길이를 벗어났다"
             Reason.CHARACTER -> "이 조각에 쓸 수 없는 글자가 있었다(「지킬 것」의 글자 줄)"
+            Reason.SENTENCE_COUNT -> "문장이 너무 많았다(「근거 문장」은 두 문장, 「설명 문장」은 한 문장까지)"
             Reason.MISSING_TERM -> "꼭 들어가야 하는 낱말이 빠졌다"
             Reason.PROHIBITED_TERM -> "쓰지 않는 말이 들어 있었다"
         }
@@ -117,7 +118,7 @@ class DailyFortunePrompt(private val prohibitedTermPolicyProvider: ProhibitedTer
         private fun shape(piece: DailyFortunePiece): PieceShape = when (piece) {
             DailyFortunePiece.ADVICE_TITLE -> PieceShape("구 하나", "12–16자")
             DailyFortunePiece.ADVICE_BASIS -> PieceShape("오늘이 어떤 날인지와 회원에게 어떤 날인지", "40–55자")
-            DailyFortunePiece.ADVICE_EXPLANATION -> PieceShape("한두 문장", "25–40자")
+            DailyFortunePiece.ADVICE_EXPLANATION -> PieceShape("한 문장", "25–40자")
             DailyFortunePiece.GOOD_POINT -> PieceShape("명사구 하나", "10–14자")
             DailyFortunePiece.CAUTION_POINT -> PieceShape("명사구 하나", "10–14자")
         }
@@ -217,7 +218,7 @@ class DailyFortunePrompt(private val prohibitedTermPolicyProvider: ProhibitedTer
             adviceExplanation은 근거 문장 바로 뒤에 붙는다.
 
             - 근거를 되풀이하지 않는다.
-            - 고민 분야의 장면에서 오늘 무엇을 하면 좋은지 한두 문장으로 쓴다.
+            - 고민 분야의 장면에서 오늘 무엇을 하면 좋은지 한 문장으로 쓴다.
 
             ## 지킬 것
 

@@ -66,6 +66,14 @@ class DailyFortunePromptTest {
     }
 
     @Test
+    fun `지시문과 검사가 정한 문장 수가 같고 본문은 세 문장까지다`() {
+        assertContains(prompt.system().substringAfter("## 근거 문장").substringBefore("## 설명 문장"), "두 문장을 넘기지 않는다")
+        assertContains(prompt.system().substringAfter("## 설명 문장").substringBefore("## 지킬 것"), "한 문장으로 쓴다")
+        assertEquals(2, DailyFortunePiece.ADVICE_BASIS.rule.maxSentences)
+        assertEquals(1, DailyFortunePiece.ADVICE_EXPLANATION.rule.maxSentences)
+    }
+
+    @Test
     fun `예시 글은 다섯 조각 모두 글 검사를 지난다`() {
         val example = jsonMapper.readTree(prompt.system().substringAfter("```json\n").substringBefore("```"))
 

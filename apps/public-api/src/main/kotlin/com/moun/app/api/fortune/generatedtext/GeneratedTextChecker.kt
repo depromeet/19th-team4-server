@@ -1,18 +1,21 @@
 package com.moun.app.api.fortune.generatedtext
 
 /**
- * 조각 하나의 길이와 받는 말. 길이는 앞뒤 공백을 걷어 낸 글의 글자 수이고 가운데 공백도 센다.
- * 빈 글, 길이, 글자, 꼭 들어갈 낱말 검사는 [checksProhibitedTerms]와 상관없이 그대로 한다.
+ * 조각 하나의 길이, 문장 수, 받는 말. 길이는 앞뒤 공백을 걷어 낸 글의 글자 수이고 가운데 공백도 센다.
+ * 빈 글, 길이, 글자, 문장 수, 꼭 들어갈 낱말 검사는 [checksProhibitedTerms]와 상관없이 그대로 한다.
  *
  * @property checksProhibitedTerms 금지어를 검사한다. 끄면 금지어를 보지 않고 걸린 낱말도 세지 않는다
+ * @property maxSentences 받는 최대 문장 수. null이면 문장 수를 보지 않는다
  */
 data class GeneratedTextRule(
     val minLength: Int,
     val maxLength: Int,
     val checksProhibitedTerms: Boolean = true,
+    val maxSentences: Int? = null,
 ) {
     init {
         require(minLength in 1..maxLength) { "길이 범위가 잘못됐습니다: $minLength–$maxLength" }
+        require(maxSentences == null || maxSentences >= 1) { "최대 문장 수는 1 이상이어야 합니다: $maxSentences" }
     }
 }
 
@@ -34,6 +37,7 @@ data class GeneratedTextRejection(
         EMPTY,
         LENGTH,
         CHARACTER,
+        SENTENCE_COUNT,
         MISSING_TERM,
         PROHIBITED_TERM,
     }
@@ -61,6 +65,7 @@ class GeneratedTextChecker(private val provider: ProhibitedTermPolicyProvider) {
             trimmed.isEmpty() -> GeneratedTextRejection.Reason.EMPTY
             countedLength !in rule.minLength..rule.maxLength -> GeneratedTextRejection.Reason.LENGTH
             !trimmed.all(::isAllowed) -> GeneratedTextRejection.Reason.CHARACTER
+            rule.maxSentences != null && sentenceCount(trimmed) > rule.maxSentences -> GeneratedTextRejection.Reason.SENTENCE_COUNT
             missingTerms.isNotEmpty() -> GeneratedTextRejection.Reason.MISSING_TERM
             prohibitedTerms.isNotEmpty() -> GeneratedTextRejection.Reason.PROHIBITED_TERM
             else -> return null
@@ -68,12 +73,16 @@ class GeneratedTextChecker(private val provider: ProhibitedTermPolicyProvider) {
         return GeneratedTextRejection(reason, countedLength, prohibitedTerms, missingTerms)
     }
 
+    /** 마침표, 물음표, 느낌표 뒤에 공백이 오는 자리에서 나눈다. 「1.5」의 점과 말줄임표에서는 나누지 않는다 */
+    private fun sentenceCount(text: String): Int = text.split(SENTENCE_BOUNDARY).size
+
     private fun isAllowed(character: Char): Boolean =
         character in HANGUL_SYLLABLES || character in DIGITS || character == ' ' || character in PUNCTUATION
 
     private companion object {
         val HANGUL_SYLLABLES = '가'..'힣'
         val DIGITS = '0'..'9'
+        val SENTENCE_BOUNDARY = Regex("(?<=[.!?]) +")
 
         /** 쓸 수 있는 문장부호. 자리표에 쓰는 중괄호와 대괄호, 낫표는 들지 않는다 */
         val PUNCTUATION = setOf('.', ',', '!', '?', '·', '…', '~', '-', '–', ':', '%', '(', ')', '\'', '"', '‘', '’', '“', '”')

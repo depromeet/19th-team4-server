@@ -144,6 +144,21 @@ class DailyFortuneWriterTest {
     }
 
     @Test
+    fun `설명이 두 문장이면 그 조각만 다시 묻고 본문은 세 문장을 넘지 않는다`() {
+        val llm = FakeLlmClient(
+            GOOD_DRAFT.copy(adviceExplanation = "저녁에 가계부를 펴 보세요. 이번 주 예산을 적어 보세요."),
+            DailyFortuneDraft("", "", GOOD_DRAFT.adviceExplanation, "", ""),
+        )
+
+        val writing = write(llm)
+
+        assertEquals("${GOOD_DRAFT.adviceBasis} ${GOOD_DRAFT.adviceExplanation}", writing.adviceBody)
+        val item = jsonMapper.readTree(llm.requests[1].user.lines().last()).single()
+        assertEquals("adviceExplanation", item["key"].asString())
+        assertEquals("문장이 너무 많았다(「근거 문장」은 두 문장, 「설명 문장」은 한 문장까지)", item["reason"].asString())
+    }
+
+    @Test
     fun `이미 지난 조각은 다시 묻는 답에 다른 글이 와도 처음 지난 글을 지킨다`() {
         val llm = FakeLlmClient(
             GOOD_DRAFT.copy(adviceTitle = "집중"),
