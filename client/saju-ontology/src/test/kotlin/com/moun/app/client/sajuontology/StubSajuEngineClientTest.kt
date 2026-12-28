@@ -33,7 +33,7 @@ class StubSajuEngineClientTest {
         assertEquals("ganji:jiji/mi", today.iljin?.jiji?.character?.id)
         assertEquals(LocalDate.of(2027, 3, 5), today.iljin?.date)
         assertEquals(EngineOhaeng.SU, today.iljin?.cheongan?.ohaeng)
-        assertEquals("saju.today@1.1.0", today.version.question)
+        assertEquals("saju.today@1.2.0", today.version.question)
         assertEquals(12, today.timeScores?.sijin?.size)
         assertEquals(5, today.timeScores?.dayParts?.size)
         assertTrue(today.sentences.all.all { it.text!!.startsWith("[stub]") })
@@ -44,7 +44,7 @@ class StubSajuEngineClientTest {
     fun `결과 리포트는 필수 숫자를 모두 채우고 추천 소원은 분야 공통 소원 셋이다`() {
         val report = stub.report(EngineReportRequest("request-1", 2027, BIRTH, "wealth"))
 
-        assertEquals("saju.report@2.3.0", report.version.question)
+        assertEquals("saju.report@2.4.0", report.version.question)
         assertNotNull(report.hero?.flowScore)
         assertNotNull(report.hero.energyToFill)
         assertNotNull(report.cornerstone)
@@ -58,6 +58,17 @@ class StubSajuEngineClientTest {
         )
         assertTrue(report.recommendedWishes.all { report.sentences.byKey(it.key)!!.text!!.length <= 18 })
         assertTrue(report.sentences.all.all { it.text!!.startsWith("[stub]") })
+    }
+
+    @Test
+    fun `결과 리포트는 비유 세 줄, 맺음 두 줄, 들어오는 기운 이야기 세 문장을 낸다`() {
+        val sentences = stub.report(EngineReportRequest("request-1", 2027, BIRTH, "wealth")).sentences
+
+        assertEquals(listOf("one", "two", "three"), sentences.of("innate_self.core_energy.metaphor").map { it.selectedBy["ordinal"] })
+        assertEquals(listOf("one", "two"), sentences.of("innate_self.closing").map { it.selectedBy["ordinal"] })
+        listOf("arrival", "meeting", "outcome").forEach { part ->
+            assertEquals("wealth", sentences.of("this_year.incoming_energy.$part").single().selectedBy["concern-category"])
+        }
     }
 
     @Test
