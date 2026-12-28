@@ -26,7 +26,7 @@ class StoneController(
     private val stackService: StoneStackService,
     private val queryService: StoneQueryService,
 ) {
-    @Operation(summary = "받은 돌 쌓기", description = "이미 쌓은 돌은 현재 상태를 반환한다.")
+    @Operation(summary = "받은 돌 쌓기", description = "지급된 이미지를 유지하고 최초 배치에서 높이와 좌우 위치를 결정한다. 재요청 시 저장된 상태를 반환한다.")
     @ApiResponse(responseCode = "200", description = "쌓은 돌")
     @ApiResponse(
         responseCode = "400",

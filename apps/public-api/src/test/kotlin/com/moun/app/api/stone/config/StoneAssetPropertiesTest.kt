@@ -11,10 +11,9 @@ class StoneAssetPropertiesTest {
     private val runner = ApplicationContextRunner().withUserConfiguration(Config::class.java)
 
     @Test
-    fun `설정이 없으면 최근 미션돌 10개를 피하고 주소가 없다`() {
+    fun `설정이 없으면 주소가 없다`() {
         runner.run { context ->
             val properties = context.getBean(StoneAssetProperties::class.java)
-            assertEquals(10, properties.recent)
             assertEquals("", properties.baseUrl)
         }
     }
@@ -28,11 +27,9 @@ class StoneAssetPropertiesTest {
 
     @Test
     fun `잘못된 값이면 앱이 뜨지 않는다`() {
-        for (property in listOf("stone.asset.recent=-1", "stone.asset.base-url=http://assets.example")) {
-            runner.withPropertyValues(property).run { context ->
-                val failure = assertNotNull(context.startupFailure, property)
-                assertIs<IllegalArgumentException>(generateSequence<Throwable>(failure) { it.cause }.last(), property)
-            }
+        runner.withPropertyValues("stone.asset.base-url=http://assets.example").run { context ->
+            val failure = assertNotNull(context.startupFailure)
+            assertIs<IllegalArgumentException>(generateSequence<Throwable>(failure) { it.cause }.last())
         }
     }
 
