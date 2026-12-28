@@ -13,7 +13,7 @@ import java.util.concurrent.TimeoutException
 class MissionKeyReader(private val properties: MissionProperties, private val fortunes: DailyFortuneService) {
     fun readTone(memberId: Long, date: LocalDate): String? {
         if (properties.keySource == "stub") return if (date.toEpochDay() % 2 == 0L) "ACTIVE" else "CALM"
-        val task = FutureTask { fortunes.getOrCreate(memberId, date).engine?.dayTendency }
+        val task = FutureTask { fortunes.getOrCreate(memberId, date).analysis?.dayTendency }
         Thread.startVirtualThread(task)
         val tendency = try {
             task.get(properties.keyTimeout.toMillis(), TimeUnit.MILLISECONDS)

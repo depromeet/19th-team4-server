@@ -1,6 +1,5 @@
 package com.moun.app.api.saju.engine
 
-import com.moun.app.api.saju.engine.dto.VocabularyTerm
 import com.moun.app.client.sajuontology.EngineOhaeng
 import com.moun.app.client.sajuontology.EngineTerm
 import com.moun.app.domain.saju.calculation.ganji.EarthlyBranch
@@ -39,6 +38,4 @@ object EngineVocabulary {
         val b = branch?.let { BRANCHES[it.id] } ?: return null
         return Pillar(s, b)
     }
-
-    fun term(term: EngineTerm): VocabularyTerm = VocabularyTerm(term.id, term.label)
 }

@@ -6,7 +6,7 @@ import java.time.LocalDate
 /**
  * 오늘(`saju.today@1`)에서 제품이 읽는 칸. 칸이 null이면 엔진이 보류한 것이고 [onHold]에 까닭이 있다.
  *
- * @property raw 응답 원문(봉투 전체). 저장해 두었다가 [parse]로 다시 읽는다
+ * @property raw 응답 원문(봉투 전체). 부르는 쪽이 판 정보와 함께 보관한다
  * @property materials LLM에 넘겨도 되는 재료. 출생값과 이름이 없다
  */
 class EngineToday internal constructor(
@@ -93,7 +93,7 @@ class EngineToday internal constructor(
 
     companion object {
         /**
-         * 저장한 원문을 다시 읽는다. 판 확인은 엔진을 부를 때 했으므로 여기서는 하지 않는다.
+         * 보관한 원문을 다시 읽는다. 판 확인은 엔진을 부를 때 했으므로 여기서는 하지 않는다.
          *
          * @throws IllegalArgumentException 오늘의 봉투가 아닐 때
          */

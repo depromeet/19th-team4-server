@@ -43,6 +43,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.boot.testcontainers.context.ImportTestcontainers
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.context.bean.override.convention.TestBean
@@ -52,6 +53,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
 import java.net.URI
 import java.net.http.HttpClient
@@ -78,6 +80,7 @@ class DailyFortuneApiTest {
     @LocalServerPort private var port: Int = 0
     @Autowired private lateinit var jsonMapper: JsonMapper
     @Autowired private lateinit var dataSource: DataSource
+    @Autowired private lateinit var jdbc: JdbcTemplate
     @Autowired private lateinit var members: MemberRepository
     @Autowired private lateinit var fortunes: DailyFortuneRepository
     @Autowired private lateinit var tokenIssuer: AccessTokenIssuer
@@ -269,15 +272,73 @@ class DailyFortuneApiTest {
             "비와 이슬을 닮은 계수의 날이에요. {form_of_address}에게 잘 맞아서 차분히 정리하기 좋아요. 책상 위를 먼저 치우고 할 일을 세 가지만 적어 보세요.",
             stored.text.adviceBody,
         )
-        val engineResult = jsonMapper.readTree(stored.engineResult)
-        assertEquals("ENGINE_V2", engineResult["format"].asString())
-        assertEquals("saju.today@1.1.0", engineResult["version"]["question"].asString())
-        assertEquals("2027-03-01", engineResult["raw"]["results"]["iljin"]["date"].asString())
+        val engineSnapshot = jsonMapper.readTree(stored.engineSnapshot)
+        assertEquals("ENGINE_V2", engineSnapshot["format"].asString())
+        assertEquals("saju.today@1.1.0", engineSnapshot["version"]["question"].asString())
+        assertEquals("2027-03-01", engineSnapshot["raw"]["results"]["iljin"]["date"].asString())
+        // 그날의 사주 분석은 analysis 칸에 굳혀 이름 없이 저장하고, 시간대 점수 칸은 LLM_V1만 쓰므로 빈 객체다
+        val analysis = checkNotNull(stored.analysis)
+        assertFalse("김하늘" in analysis)
+        assertFalse("하늘님" in analysis)
+        assertEquals("saju.today@1.1.0", jsonMapper.readTree(analysis)["version"]["question"].asString())
+        assertEquals("active", jsonMapper.readTree(analysis)["missionKey"]["dayTendency"].asString())
+        assertFalse(jsonMapper.readTree(analysis).has("dayTendency"))
+        assertEquals("{}", stored.timeScores)
 
-        // 저장한 원문으로 다시 만든 응답이 처음 응답과 같다
+        // 저장한 analysis 칸으로 읽은 응답이 처음 응답과 같다
         val repeated = get(member.id)
         assertEquals(jsonMapper.readTree(response.body()), jsonMapper.readTree(repeated.body()))
         assertEquals(1, llm.calls.get())
+    }
+
+    @Test
+    fun `analysis 칸이 빈 옛 엔진 운세는 보관한 원문으로 읽어도 처음 응답과 같다`() {
+        val member = engineMember()
+        val created = get(member.id)
+        val engineCalls = engine.requests.size
+        // 배포 전에 만든 행은 analysis가 비어 있고 time_scores에 엔진의 시진 점수가 들어 있다
+        val updated = jdbc.update("""UPDATE daily_fortune SET analysis = NULL, time_scores = '{"sijin":[{"score":89}]}' WHERE member_id = ?""", member.id)
+        assertEquals(1, updated)
+
+        val read = get(member.id)
+
+        assertEquals(200, read.statusCode(), read.body())
+        assertEquals(created.body(), read.body())
+        assertEquals(engineCalls, engine.requests.size)
+        assertEquals(1, llm.calls.get())
+    }
+
+    @Test
+    fun `시간대 점수와 행운이 통째로 보류된 오늘도 저장하고 다시 읽은 응답이 처음 응답과 같다`() {
+        val member = engineMember()
+        engine.respond("/v1/evaluate") { body ->
+            val response = FakeEngine.mapper.readTree(TODAY(body).body) as ObjectNode
+            val results = response["results"] as ObjectNode
+            listOf("time_scores", "luck").forEach { field ->
+                results.putNull(field)
+                (results["on_hold"] as ArrayNode).addObject().put("field", field).put("partial", false).putArray("reasons").add("time_unknown")
+            }
+            FakeEngine.Reply(200, FakeEngine.mapper.writeValueAsString(response))
+        }
+        try {
+            val first = get(member.id)
+            val repeated = get(member.id)
+
+            assertEquals(200, first.statusCode(), first.body())
+            assertEquals(first.body(), repeated.body())
+            val data = jsonMapper.readTree(first.body())["data"]
+            assertTrue(data["timeFlow"]["dayBaseScore"].isNull)
+            assertEquals(0, data["timeFlow"]["sijin"].size() + data["timeFlow"]["dayParts"].size())
+            assertTrue(data["luck"].isNull)
+            assertEquals(6, data["timeScores"].size())
+            assertTrue(data["timeScores"].values().all { it.isNull })
+            assertTrue(data["luckyDirection"].isNull)
+            assertEquals(2, data["onHold"].size())
+            assertEquals(1L, fortunes.count())
+            assertEquals(1, llm.calls.get())
+        } finally {
+            engine.respond("/v1/evaluate", TODAY)
+        }
     }
 
     @Test

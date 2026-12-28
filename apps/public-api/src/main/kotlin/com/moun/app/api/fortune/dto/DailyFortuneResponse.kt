@@ -1,8 +1,7 @@
 package com.moun.app.api.fortune.dto
 
+import com.moun.app.api.fortune.analysis.DailySajuAnalysis
 import com.moun.app.api.fortune.service.DailyFortuneView
-import com.moun.app.api.saju.engine.dto.NoticeResponse
-import com.moun.app.api.saju.engine.dto.OnHoldResponse
 import com.moun.app.domain.saju.entity.ResultFormat
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.LocalDate
@@ -52,7 +51,7 @@ data class DailyFortuneResponse(
             dayPillar = fortune.dayPillar.toString(),
             resultFormat = fortune.resultFormat,
             timeScores = fortune.timeScores,
-            timeFlow = fortune.engine?.timeFlow,
+            timeFlow = fortune.analysis?.let { EngineTimeScores.from(it.timeFlow) },
             headline = fortune.summary,
             adviceTitle = fortune.text.adviceTitle,
             adviceBody = fortune.text.adviceBody,
@@ -61,11 +60,22 @@ data class DailyFortuneResponse(
             luckyItem = fortune.text.luckyItem,
             luckyColor = fortune.text.luckyColor,
             luckyDirection = fortune.text.luckyDirection,
-            iljin = fortune.engine?.iljin,
-            luck = fortune.engine?.luck,
-            goodToCarry = fortune.engine?.goodToCarry,
-            notices = fortune.engine?.notices,
-            onHold = fortune.engine?.onHold,
+            iljin = fortune.analysis?.dayPillar?.let(EngineIljin::from),
+            luck = fortune.analysis?.luck?.let(EngineLuck::from),
+            goodToCarry = fortune.analysis?.goodToCarry?.let(EngineGoodToCarry::from),
+            notices = fortune.analysis?.notices?.map(::notice),
+            onHold = fortune.analysis?.onHold?.map(::onHold),
         )
+
+        /** 알림이 걸린 칸 경로는 응답 이름(API 경로)으로 바꾼다 */
+        private fun notice(notice: DailySajuAnalysis.Notice) = NoticeResponse(
+            id = notice.id,
+            fields = notice.fields.map(EngineFieldPath::toApi),
+            sentenceKeys = notice.sentenceKeys,
+            screenTextKeys = notice.screenTextKeys,
+        )
+
+        private fun onHold(onHold: DailySajuAnalysis.OnHold) =
+            OnHoldResponse(EngineFieldPath.toApi(onHold.field), onHold.reasons, onHold.partial)
     }
 }
