@@ -29,7 +29,7 @@ class SpringAiLlmClientLlmTest {
             .options(
                 AnthropicChatOptions.builder()
                     .apiKey(apiKey)
-                    .model(System.getenv("LLM_MODEL") ?: "claude-opus-5-5")
+                    .model(System.getenv("LLM_MODEL") ?: "claude-sonnet-5-6")
                     .maxTokens(2000)
                     .build(),
             )

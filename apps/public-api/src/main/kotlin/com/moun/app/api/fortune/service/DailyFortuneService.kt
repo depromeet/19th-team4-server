@@ -1,10 +1,10 @@
 package com.moun.app.api.fortune.service
 
+import com.moun.app.api.fortune.analysis.StoredEngineToday
 import com.moun.app.api.fortune.config.FortuneProperties
 import com.moun.app.api.saju.analysis.service.FormOfAddress
 import com.moun.app.api.saju.analysis.service.StoredAnalysisResult
 import com.moun.app.api.saju.calculation.SajuCalculation
-import com.moun.app.api.saju.engine.EngineDailyFortuneProducer
 import com.moun.app.api.saju.engine.SajuEngineMode
 import com.moun.app.api.saju.profile.service.SajuProfileReader
 import com.moun.app.api.saju.profile.service.SajuProfileView
@@ -27,7 +27,6 @@ import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
-import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.NullNode
 import tools.jackson.module.kotlin.readValue
@@ -45,7 +44,7 @@ class DailyFortuneService(
     private val repository: DailyFortuneRepository,
     private val profileReader: SajuProfileReader,
     private val calculation: SajuCalculation,
-    private val engine: EngineDailyFortuneProducer,
+    private val generator: DailyFortuneGenerator,
     private val mode: SajuEngineMode,
     private val businessDay: BusinessDay,
     private val properties: FortuneProperties,
@@ -109,33 +108,33 @@ class DailyFortuneService(
         )
     }
 
-    /** 엔진 원문은 이름 없이 저장하고, 호칭은 읽을 때 채운다 */
+    /** 엔진 원문과 조언 본문은 이름 없이 저장하고, 호칭은 읽을 때 채운다 */
     private fun engineFortune(memberId: Long, profile: SajuProfileView, fortuneDate: LocalDate): DailyFortune {
-        val produced = engine.produce(profile.input.toInput(), profile.concernCategory, fortuneDate, properties.generationTimeout)
-        val today = produced.today
+        val content = generator.generate(profile.input.toInput(), profile.concernCategory, fortuneDate, properties.generationTimeout)
+        val today = content.today
         val raw = jsonMapper.readTree(today.raw)
         val stored = StoredEngineToday(
             version = StoredEngineToday.Version(today.version.question, today.version.knowledgeBaseVersion),
             raw = raw,
         )
-        val advice = produced.advice
+        val generated = content.generatedText
         return DailyFortune(
             memberId = memberId,
             fortuneDate = fortuneDate,
-            dayGanji = produced.dayPillar.toString(),
+            dayGanji = content.dayPillar.toString(),
             // 시간대 점수 칸은 운세 형식과 상관없이 늘 채운다. 응답은 원문에서 다시 만든다
             timeScores = jsonMapper.writeValueAsString(raw.path("results").get("time_scores") ?: NullNode.instance),
             text = DailyFortuneText(
-                headline = produced.headline,
-                adviceTitle = advice.adviceTitle,
-                adviceBody = advice.adviceBody,
-                goodPoint = advice.goodPoint,
-                cautionPoint = advice.cautionPoint,
-                luckyItem = produced.luckyItem,
-                luckyColor = produced.luckyColor,
-                luckyDirection = produced.luckyDirection,
+                headline = content.headline,
+                adviceTitle = generated.adviceTitle,
+                adviceBody = generated.adviceBody,
+                goodPoint = generated.goodPoint,
+                cautionPoint = generated.cautionPoint,
+                luckyItem = content.luckyItem,
+                luckyColor = content.luckyColor,
+                luckyDirection = content.luckyDirection,
             ),
-            calculationEngine = produced.calculationEngine,
+            calculationEngine = content.calculationEngine,
             resultFormat = ResultFormat.ENGINE_V2,
             engineResult = jsonMapper.writeValueAsString(stored),
         )
@@ -154,7 +153,9 @@ class DailyFortuneService(
             val stored = jsonMapper.readValue(checkNotNull(fortune.engineResult), StoredEngineToday::class.java)
             val today = EngineToday.parse(jsonMapper.writeValueAsString(stored.raw))
             val text = fortune.text
-            val address = if (listOfNotNull(text.headline, text.luckyItem, text.luckyColor, text.luckyDirection).any { FormOfAddress.PLACEHOLDER in it }) {
+            // 조언 본문은 앞의 근거 문장에 호칭 자리표가 있을 수 있다
+            val filled = listOfNotNull(text.headline, text.adviceBody, text.luckyItem, text.luckyColor, text.luckyDirection)
+            val address = if (filled.any { FormOfAddress.PLACEHOLDER in it }) {
                 FormOfAddress.of(name?.invoke() ?: profileReader.requireByMemberId(fortune.memberId).name)
             } else {
                 ""
@@ -166,6 +167,7 @@ class DailyFortuneService(
                 timeScores = EngineTodayScreen.sixParts(today),
                 text = text.copy(
                     headline = FormOfAddress.fill(text.headline, address),
+                    adviceBody = checkNotNull(FormOfAddress.fill(text.adviceBody, address)),
                     luckyItem = FormOfAddress.fill(text.luckyItem, address),
                     luckyColor = FormOfAddress.fill(text.luckyColor, address),
                     luckyDirection = FormOfAddress.fill(text.luckyDirection, address),
@@ -181,16 +183,4 @@ class DailyFortuneService(
     private companion object {
         const val MEMBER_DATE_CONSTRAINT = "uk_daily_fortune_member_date"
     }
-}
-
-/**
- * ENGINE_V2 운세가 `daily_fortune.engine_result`에 저장하는 모양. 엔진 응답 원문(봉투 전체)과 판이다.
- * 원문에는 이름이 없고 응답 칸은 읽을 때 원문에서 다시 만든다.
- */
-data class StoredEngineToday(
-    val format: ResultFormat = ResultFormat.ENGINE_V2,
-    val version: Version,
-    val raw: JsonNode,
-) {
-    data class Version(val question: String, val knowledgeBaseVersion: String?)
 }

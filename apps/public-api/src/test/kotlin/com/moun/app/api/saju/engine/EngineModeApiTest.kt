@@ -1,6 +1,9 @@
 package com.moun.app.api.saju.engine
 
 import com.moun.app.api.auth.service.AccessTokenIssuer
+import com.moun.app.api.fortune.writer.DailyFortuneDraft
+import com.moun.app.api.fortune.writer.DailyFortunePrompt
+import com.moun.app.api.fortune.writer.adviceBasisFor
 import com.moun.app.api.saju.profile.service.SajuProfileService
 import com.moun.app.client.sajuontology.EngineReport
 import com.moun.app.client.sajuontology.EngineReportRequest
@@ -245,7 +248,12 @@ class EngineModeApiTest {
         assertEquals("검은색", data["luckyColor"].asString())
         assertEquals("수첩", data["luckyItem"].asString())
         assertEquals("북쪽", data["luckyDirection"].asString())
-        assertEquals("집중의 날", data["adviceTitle"].asString())
+        assertEquals("한 가지 일에 오래 머무는 날", data["adviceTitle"].asString())
+        // 본문은 근거 문장과 설명 문장을 이은 글이고 호칭 자리표는 읽을 때 채운다
+        assertEquals(
+            "비와 이슬 같은 계수의 날이에요. 하늘님에게 잘 맞아서 한 가지 일에 머물기 좋아요. 알림을 잠시 꺼 두고 한 시간씩 끊어 일해 보세요.",
+            data["adviceBody"].asString(),
+        )
         // 화면이 읽는 여섯 구간은 시진 점수를 겹친 시간만큼 평균한 값이다
         assertEquals(
             mapOf("새벽" to 86, "아침" to 84, "오전" to 79, "낮" to 79, "저녁" to 79, "밤" to 87),
@@ -403,9 +411,17 @@ class EngineModeApiTest {
         val calls = AtomicInteger()
 
         override fun <T : Any> generate(request: LlmRequest, responseType: Class<T>): T {
-            check(request.purpose == EngineAdvicePrompt.PURPOSE) { "엔진 경로에서 부르지 않는 LLM: ${request.purpose}" }
+            check(request.purpose == DailyFortunePrompt.PURPOSE) { "엔진 경로에서 부르지 않는 LLM: ${request.purpose}" }
             calls.incrementAndGet()
-            return responseType.cast(EngineAdviceAnswer("집중의 날", "오늘은 한 가지 일에 오래 머물러 보세요.", "깊이 몰입할 수 있어요", "약속을 몰아 잡지 마세요"))
+            return responseType.cast(
+                DailyFortuneDraft(
+                    "한 가지 일에 오래 머무는 날",
+                    adviceBasisFor(request.user, "한 가지 일에 머물기 좋아요."),
+                    "알림을 잠시 꺼 두고 한 시간씩 끊어 일해 보세요.",
+                    "깊이 몰입해 끝내기",
+                    "약속을 한꺼번에 몰아 잡기",
+                ),
+            )
         }
     }
 
