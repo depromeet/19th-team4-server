@@ -91,7 +91,7 @@ class SajuProfileService(
     }
 
     private fun lockMember(memberId: Long) {
-        if (members.findByIdForUpdate(memberId) == null) throw DomainException(CommonErrorCode.INVALID_ACCESS_TOKEN)
+        if (members.findActiveByIdForUpdate(memberId) == null) throw DomainException(CommonErrorCode.INVALID_ACCESS_TOKEN)
     }
 
     private data class Edit(val analysis: SajuAnalysis, val start: Boolean)

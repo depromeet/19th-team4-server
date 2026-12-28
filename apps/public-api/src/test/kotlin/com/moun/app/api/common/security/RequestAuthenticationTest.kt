@@ -2,7 +2,12 @@ package com.moun.app.api.common.security
 
 import com.moun.app.api.auth.service.AccessTokenIssuer
 import com.moun.apitest.security.AuthMemberTestController
+import com.moun.app.domain.ReferenceTables
+import com.moun.app.domain.member.entity.Member
+import com.moun.app.domain.member.repository.MemberRepository
+import com.moun.app.support.testsupport.db.DatabaseCleaner
 import com.moun.app.support.testsupport.db.MySqlTestContainer
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -13,7 +18,9 @@ import org.springframework.security.oauth2.jwt.JwtEncoder
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder
 import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
+import java.time.LocalDateTime
 import javax.crypto.spec.SecretKeySpec
+import javax.sql.DataSource
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -33,7 +40,16 @@ class RequestAuthenticationTest {
     @Autowired
     private lateinit var jwtEncoder: JwtEncoder
 
+    @Autowired
+    private lateinit var memberRepository: MemberRepository
+
+    @Autowired
+    private lateinit var dataSource: DataSource
+
     private val api by lazy { SecurityTestApi(port, jsonMapper) }
+
+    @AfterEach
+    fun tearDown() = DatabaseCleaner(dataSource, ReferenceTables.NAMES).clean()
 
     @Test
     fun `Access Token이 없으면 401 MISSING_ACCESS_TOKEN이다`() {
@@ -66,10 +82,22 @@ class RequestAuthenticationTest {
 
     @Test
     fun `유효한 토큰이면 Controller가 AuthMember로 회원 ID를 받는다`() {
-        val result = api.get(AuthMemberTestController.PATH, "Bearer ${accessTokenIssuer.issue(7)}")
+        val memberId = memberRepository.save(Member()).id
+
+        val result = api.get(AuthMemberTestController.PATH, "Bearer ${accessTokenIssuer.issue(memberId)}")
 
         assertEquals(200, result.status, result.raw)
-        assertEquals(7, result.body["data"].asLong())
+        assertEquals(memberId, result.body["data"].asLong())
+    }
+
+    @Test
+    fun `없거나 탈퇴한 회원의 토큰은 만료 전이라도 401 INVALID_ACCESS_TOKEN이다`() {
+        val withdrawn = memberRepository.save(Member().apply { withdraw(LocalDateTime.now()) })
+
+        for (memberId in listOf(withdrawn.id, Long.MAX_VALUE)) {
+            api.get(AuthMemberTestController.PATH, "Bearer ${accessTokenIssuer.issue(memberId)}")
+                .assertError(401, "INVALID_ACCESS_TOKEN")
+        }
     }
 
     @Test
@@ -81,7 +109,7 @@ class RequestAuthenticationTest {
 
     @Test
     fun `소원과 사주가 없는 회원에게 홈 오류와 빈 마이페이지를 반환한다`() {
-        val authorization = "Bearer ${accessTokenIssuer.issue(Long.MAX_VALUE)}"
+        val authorization = "Bearer ${accessTokenIssuer.issue(memberRepository.save(Member()).id)}"
         api.get("/home", authorization).assertError(404, "WISH_NOT_FOUND")
 
         val page = api.get("/me", authorization)
