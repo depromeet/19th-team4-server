@@ -23,4 +23,7 @@ object AppContext {
         // 소원과 개운법이 발행한 이벤트를 받아 돌을 만든다. wish, mission은 stone을 의존하지 않는다
         "stone" to setOf("member", "wish", "mission"),
     )
+
+    /** `api`에서는 회원 탈퇴가 모든 컨텍스트의 기록을 지워야 해서 member가 나머지 전부를 의존한다 */
+    val apiAllowed: Map<String, Set<String>> = allowed + ("member" to allowed.keys - "member")
 }

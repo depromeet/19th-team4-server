@@ -39,4 +39,8 @@ interface DailyMissionRepository : JpaRepository<DailyMission, Long> {
         """,
     )
     fun completeAssigned(id: Long, memberId: Long, missionDate: LocalDate, completedAt: Instant): Int
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM DailyMission m WHERE m.memberId = :memberId")
+    fun deleteByMemberId(memberId: Long): Int
 }

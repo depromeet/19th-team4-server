@@ -19,4 +19,8 @@ interface SajuProfileRepository : JpaRepository<SajuProfile, Long> {
             "WHERE p.memberId = :memberId AND p.latestEditId = :analysisId",
     )
     fun publishEdit(memberId: Long, analysisId: Long, now: LocalDateTime): Int
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM SajuProfile p WHERE p.memberId = :memberId")
+    fun deleteByMemberId(memberId: Long): Int
 }

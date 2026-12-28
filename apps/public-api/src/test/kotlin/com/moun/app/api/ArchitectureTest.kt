@@ -7,6 +7,8 @@ import com.moun.app.support.testsupport.arch.EntityRules
 import com.moun.app.support.testsupport.arch.LayerRules
 import com.moun.apitest.arch.AuthMemberWithPrincipalController
 import com.moun.apitest.arch.AuthMemberWithoutPrincipalController
+import com.tngtech.archunit.base.DescribedPredicate.not
+import com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage
 import com.tngtech.archunit.core.domain.JavaClasses
 import com.tngtech.archunit.core.domain.JavaMethod
 import com.tngtech.archunit.core.importer.ClassFileImporter
@@ -16,6 +18,7 @@ import com.tngtech.archunit.lang.ArchRule
 import com.tngtech.archunit.lang.ConditionEvents
 import com.tngtech.archunit.lang.SimpleConditionEvent
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods
+import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import org.junit.jupiter.api.Test
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.stereotype.Controller
@@ -39,7 +42,18 @@ class ArchitectureTest {
 
     @Test
     fun `컨텍스트 의존 허용 목록을 지킨다`() {
-        ContextRules.check(classes, AppContext.allowed)
+        val api = resideInAPackage("com.moun.app.api..")
+
+        ContextRules.check(classes.that(not(api)), AppContext.allowed)
+        ContextRules.check(classes.that(api), AppContext.apiAllowed)
+    }
+
+    @Test
+    fun `다른 컨텍스트는 api의 member에 의존하지 않는다`() {
+        noClasses().that().resideOutsideOfPackage("com.moun.app.api.member..")
+            .should().dependOnClassesThat().resideInAPackage("com.moun.app.api.member..")
+            .because("api의 member는 모든 컨텍스트를 의존할 수 있어, 거꾸로 의존하면 순환이 생긴다")
+            .check(classes)
     }
 
     @Test

@@ -28,4 +28,8 @@ interface RefreshTokenRepository : JpaRepository<RefreshToken, Long> {
         expiresAt: LocalDateTime,
         updatedAt: LocalDateTime,
     ): Int
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM RefreshToken r WHERE r.memberId = :memberId")
+    fun deleteByMemberId(memberId: Long): Int
 }
