@@ -7,6 +7,7 @@ import com.moun.app.client.sociallogin.error.InvalidSocialCredentialException
 import com.moun.app.client.sociallogin.error.SocialProviderException
 import org.springframework.http.HttpStatusCode
 import org.springframework.web.client.RestClient
+import org.springframework.web.client.RestClient.RequestHeadersSpec.ConvertibleClientHttpResponse
 import org.springframework.web.client.RestClientException
 
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -34,18 +35,37 @@ internal fun tokenError(
     }
 }
 
+internal fun unlinkError(
+    provider: SocialProvider,
+    status: HttpStatusCode,
+    errorCode: String? = null,
+): SocialProviderException {
+    val detail = listOfNotNull("status=${status.value()}", errorCode?.let { "error=$it" }).joinToString(", ")
+    return SocialProviderException("$provider 연결 해제 실패: $detail")
+}
+
+/** 연결 실패, 시간 초과, 읽을 수 없는 응답도 벤더 실패로 다룬다 */
+internal inline fun <T> wrapRestClientException(provider: SocialProvider, call: () -> T): T =
+    try {
+        call()
+    } catch (e: RestClientException) {
+        throw SocialProviderException("$provider 응답을 받거나 읽지 못함", e)
+    }
+
+internal fun <T : Any> ConvertibleClientHttpResponse.bodyOrNull(type: Class<T>): T? =
+    try {
+        bodyTo(type)
+    } catch (e: RestClientException) {
+        null
+    }
+
 internal fun <T : Any> RestClient.RequestHeadersSpec<*>.exchangeToken(
     provider: SocialProvider,
     type: Class<T>,
     rejectedErrors: Set<String>,
 ): T = exchangeForRequiredValue { _, response ->
     if (response.statusCode.isError) {
-        val error = try {
-            response.bodyTo(OAuthError::class.java)
-        } catch (e: RestClientException) {
-            null
-        }
-        throw tokenError(provider, response.statusCode, error, rejectedErrors)
+        throw tokenError(provider, response.statusCode, response.bodyOrNull(OAuthError::class.java), rejectedErrors)
     }
     response.bodyTo(type) ?: throw SocialProviderException("$provider 토큰 응답 없음")
 }
