@@ -67,13 +67,14 @@ class RequestAuthenticationTest {
 
     @Test
     fun `형식이 틀렸거나 서명이 다르거나 만료됐거나 sub가 회원 ID가 아닌 토큰은 401 INVALID_ACCESS_TOKEN이다`() {
+        val memberId = memberRepository.save(Member()).id.toString()
         val now = Instant.now()
         val otherKeyEncoder = NimbusJwtEncoder.withSecretKey(SecretKeySpec(ByteArray(32) { 1 }, "HmacSHA256")).build()
 
         listOf(
             "not-a-jwt",
-            otherKeyEncoder.encodeToken("7", now, now.plusSeconds(600)),
-            jwtEncoder.encodeToken("7", now.minusSeconds(7200), now.minusSeconds(3600)),
+            otherKeyEncoder.encodeToken(memberId, now, now.plusSeconds(600)),
+            jwtEncoder.encodeToken(memberId, now.minusSeconds(7200), now.minusSeconds(3600)),
             jwtEncoder.encodeToken("not-a-member-id", now, now.plusSeconds(600)),
         ).forEach { token ->
             api.get(AuthMemberTestController.PATH, "Bearer $token").assertError(401, "INVALID_ACCESS_TOKEN")
