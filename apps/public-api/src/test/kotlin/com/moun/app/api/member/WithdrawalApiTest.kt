@@ -12,6 +12,7 @@ import com.moun.app.support.testsupport.db.MySqlTestContainer
 import com.moun.apitest.security.AuthMemberTestController
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertTimeoutPreemptively
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
@@ -21,6 +22,8 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.test.context.bean.override.convention.TestBean
 import tools.jackson.databind.json.JsonMapper
+import java.sql.DriverManager
+import java.time.Duration
 import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
 import javax.crypto.SecretKey
@@ -201,6 +204,30 @@ class WithdrawalApiTest {
         results.single { it.status == 401 }.assertError(401, "INVALID_ACCESS_TOKEN")
     }
 
+    @Test
+    fun `탈퇴하는 동안 다른 회원의 요청은 기다리지 않는다`() {
+        login(providerUserId = "user-2")
+        val member = login()
+        insertMission()
+        insertRecords(member.id)
+
+        val withdrawal = dataSource.connection.use { connection ->
+            // 소원 행을 잠가 탈퇴를 도중에 멈춰 둔다
+            connection.autoCommit = false
+            connection.createStatement().use { it.execute("SELECT id FROM wish WHERE member_id = ${member.id} FOR UPDATE") }
+            val withdrawal = api.deleteAsync("/me", body(SocialProvider.KAKAO), member.bearer)
+            awaitLockWait()
+
+            assertTimeoutPreemptively(Duration.ofSeconds(10)) { login(providerUserId = "user-2") }
+
+            assertFalse(withdrawal.isDone)
+            connection.rollback()
+            withdrawal
+        }
+
+        assertEquals(204, withdrawal.get(10, TimeUnit.SECONDS).status)
+    }
+
     private class LoggedIn(val id: Long, val bearer: String, val refreshToken: String)
 
     private fun login(provider: SocialProvider = SocialProvider.KAKAO, providerUserId: String = "user-1"): LoggedIn {
@@ -210,6 +237,17 @@ class WithdrawalApiTest {
         val accessToken = result.body["data"]["accessToken"].asString()
         val memberId = NimbusJwtDecoder.withSecretKey(accessTokenKey).build().decode(accessToken).subject!!.toLong()
         return LoggedIn(memberId, "Bearer $accessToken", result.body["data"]["refreshToken"].asString())
+    }
+
+    private fun awaitLockWait() = MySqlTestContainer.mysql.let {
+        // performance_schema는 root로만 볼 수 있다
+        DriverManager.getConnection(it.jdbcUrl, "root", it.password)
+    }.use { root ->
+        assertTimeoutPreemptively(Duration.ofSeconds(10)) {
+            while (!root.createStatement().executeQuery("SELECT 1 FROM performance_schema.data_lock_waits").use { it.next() }) {
+                Thread.sleep(20)
+            }
+        }
     }
 
     private fun withdraw(member: LoggedIn, provider: SocialProvider = SocialProvider.KAKAO) =
