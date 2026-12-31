@@ -1,8 +1,8 @@
-package com.moun.app.api.member.controller
+package com.moun.app.api.member.withdrawal.controller
 
 import com.moun.app.api.common.security.AuthMember
-import com.moun.app.api.member.dto.WithdrawalRequest
-import com.moun.app.api.member.service.WithdrawalService
+import com.moun.app.api.member.withdrawal.dto.WithdrawalRequest
+import com.moun.app.api.member.withdrawal.service.WithdrawalService
 import com.moun.app.support.web.error.ApiErrorResponse
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController
 
 @Tag(name = "회원")
 @RestController
-class MemberController(
+class WithdrawalController(
     private val withdrawalService: WithdrawalService,
 ) {
     @Operation(

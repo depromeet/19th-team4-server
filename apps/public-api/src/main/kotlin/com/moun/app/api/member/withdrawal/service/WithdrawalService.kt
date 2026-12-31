@@ -1,7 +1,7 @@
-package com.moun.app.api.member.service
+package com.moun.app.api.member.withdrawal.service
 
 import com.moun.app.api.auth.service.SocialAccountUnlinker
-import com.moun.app.api.member.dto.WithdrawalRequest
+import com.moun.app.api.member.withdrawal.dto.WithdrawalRequest
 import com.moun.app.client.sociallogin.SocialCredential
 import com.moun.app.domain.auth.repository.RefreshTokenRepository
 import com.moun.app.domain.auth.repository.SocialAccountRepository

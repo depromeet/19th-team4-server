@@ -10,6 +10,8 @@ import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
  *
  * 컨텍스트는 `{basePackage}.{모듈}.{컨텍스트}..` 패키지로 판별한다.
  * 예를 들어 `com.moun.app.domain.wish..`와 `com.moun.app.api.wish..`는 모두 `wish` 컨텍스트다.
+ * 허용 목록에 `member.withdrawal`처럼 하위 패키지를 적으면 `member`와 따로 검사한다. `member`만 허용된 컨텍스트는 이 패키지에 의존할 수 없다.
+ * 하위 패키지의 허용 목록에는 상위 컨텍스트도 적는다.
  * 컨텍스트 목록과 허용 목록은 이 모듈이 모르는 프로젝트 지식이라 인자로 받는다.
  */
 object ContextRules {
@@ -30,8 +32,10 @@ object ContextRules {
         val rules: List<ArchRule> = allowed.mapNotNull { (context, deps) ->
             val forbidden = (allowed.keys - deps - context).map { "$basePackage.*.$it.." }
             if (forbidden.isEmpty()) return@mapNotNull null
+            val nested = allowed.keys.filter { it.startsWith("$context.") }.map { "$basePackage.*.$it.." }
 
             noClasses().that().resideInAPackage("$basePackage.*.$context..")
+                .and().resideOutsideOfPackages(*nested.toTypedArray())
                 .should().dependOnClassesThat().resideInAnyPackage(*forbidden.toTypedArray())
                 .because("$context 컨텍스트는 ${deps.ifEmpty { setOf("없음") }.joinToString()}에만 의존할 수 있다")
                 .allowEmptyShould(true)

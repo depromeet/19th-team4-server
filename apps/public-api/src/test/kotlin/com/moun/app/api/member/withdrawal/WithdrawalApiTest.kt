@@ -1,4 +1,4 @@
-package com.moun.app.api.member
+package com.moun.app.api.member.withdrawal
 
 import com.moun.app.api.auth.FakeSocialLoginClient
 import com.moun.app.api.common.security.SecurityTestApi

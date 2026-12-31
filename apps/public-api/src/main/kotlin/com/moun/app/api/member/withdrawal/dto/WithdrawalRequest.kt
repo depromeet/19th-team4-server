@@ -1,4 +1,4 @@
-package com.moun.app.api.member.dto
+package com.moun.app.api.member.withdrawal.dto
 
 import com.moun.app.client.sociallogin.SocialProvider
 import jakarta.validation.constraints.NotBlank

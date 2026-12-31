@@ -1,4 +1,4 @@
-package com.moun.app.api.member.service
+package com.moun.app.api.member.withdrawal.service
 
 import com.moun.app.domain.fortune.repository.DailyFortuneRepository
 import com.moun.app.domain.mission.repository.DailyMissionRepository

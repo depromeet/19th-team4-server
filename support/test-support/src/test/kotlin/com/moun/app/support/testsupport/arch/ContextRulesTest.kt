@@ -4,6 +4,7 @@ import com.tngtech.archunit.core.importer.ClassFileImporter
 import org.junit.jupiter.api.Test
 import kotlin.test.assertContains
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 
 class ContextRulesTest {
     private val classes = ClassFileImporter().importPackages("com.moun.app.fixturecontext")
@@ -31,6 +32,48 @@ class ContextRulesTest {
 
         assertContains(message, "MemberWishReader")
         assertContains(message, "WishOwnerReader")
+    }
+
+    @Test
+    fun `C1 따로 적은 하위 패키지에는 상위 컨텍스트의 허용 목록을 적용하지 않는다`() {
+        val allowed = mapOf(
+            "member" to setOf(),
+            "member.withdrawal" to setOf("member", "wish"),
+            "wish" to setOf("member", "member.withdrawal"),
+        )
+
+        val error = assertFailsWith<AssertionError> { ContextRules.check(classes, allowed) }
+
+        assertContains(error.message.orEmpty(), "MemberWishReader")
+        assertFalse("WithdrawalWishEraser" in error.message.orEmpty())
+    }
+
+    @Test
+    fun `C1 따로 적은 하위 패키지가 자기 허용 목록에 없는 컨텍스트에 의존하면 실패한다`() {
+        val allowed = mapOf(
+            "member" to setOf("wish"),
+            "member.withdrawal" to setOf("member"),
+            "wish" to setOf("member", "member.withdrawal"),
+        )
+
+        val error = assertFailsWith<AssertionError> { ContextRules.check(classes, allowed) }
+
+        assertContains(error.message.orEmpty(), "WithdrawalWishEraser")
+        assertFalse("MemberWishReader" in error.message.orEmpty())
+    }
+
+    @Test
+    fun `C1 상위 컨텍스트만 허용됐는데 따로 적은 하위 패키지에 의존하면 실패한다`() {
+        val allowed = mapOf(
+            "member" to setOf("wish"),
+            "member.withdrawal" to setOf("member", "wish"),
+            "wish" to setOf("member"),
+        )
+
+        val error = assertFailsWith<AssertionError> { ContextRules.check(classes, allowed) }
+
+        assertContains(error.message.orEmpty(), "WishWithdrawalReader")
+        assertFalse("WishOwnerReader" in error.message.orEmpty())
     }
 
     @Test
