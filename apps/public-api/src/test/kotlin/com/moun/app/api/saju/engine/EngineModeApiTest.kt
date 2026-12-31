@@ -15,6 +15,8 @@ import com.moun.app.client.sajuontology.StubSajuEngineClient
 import com.moun.app.client.sajuontology.error.EngineFailureException
 import com.moun.app.client.sajuontology.error.EngineUnavailableException
 import com.moun.app.domain.ReferenceTables
+import com.moun.app.domain.auth.entity.SocialAccount
+import com.moun.app.domain.auth.repository.SocialAccountRepository
 import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.fortune.entity.DailyFortune
 import com.moun.app.domain.fortune.repository.DailyFortuneRepository
@@ -73,6 +75,7 @@ class EngineModeApiTest {
     @Autowired private lateinit var analyses: SajuAnalysisRepository
     @Autowired private lateinit var fortunes: DailyFortuneRepository
     @Autowired private lateinit var members: MemberRepository
+    @Autowired private lateinit var socialAccounts: SocialAccountRepository
     @Autowired private lateinit var profiles: SajuProfileService
     @Autowired private lateinit var tokens: AccessTokenIssuer
     @Autowired private lateinit var businessDay: BusinessDay
@@ -354,6 +357,7 @@ class EngineModeApiTest {
         post("/saju/analyses", body(key))
         check(awaitAnalysis(key)["status"].asString() == "COMPLETED")
         val memberId = members.saveAndFlush(Member()).id
+        socialAccounts.saveAndFlush(SocialAccount(memberId, "KAKAO", key))
         profiles.claim(memberId, key)
         return memberId
     }

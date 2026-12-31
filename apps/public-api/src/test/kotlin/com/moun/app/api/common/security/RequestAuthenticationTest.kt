@@ -3,6 +3,8 @@ package com.moun.app.api.common.security
 import com.moun.app.api.auth.service.AccessTokenIssuer
 import com.moun.apitest.security.AuthMemberTestController
 import com.moun.app.domain.ReferenceTables
+import com.moun.app.domain.auth.entity.SocialAccount
+import com.moun.app.domain.auth.repository.SocialAccountRepository
 import com.moun.app.domain.member.entity.Member
 import com.moun.app.domain.member.repository.MemberRepository
 import com.moun.app.support.testsupport.db.DatabaseCleaner
@@ -42,6 +44,9 @@ class RequestAuthenticationTest {
 
     @Autowired
     private lateinit var memberRepository: MemberRepository
+
+    @Autowired
+    private lateinit var socialAccountRepository: SocialAccountRepository
 
     @Autowired
     private lateinit var dataSource: DataSource
@@ -110,16 +115,26 @@ class RequestAuthenticationTest {
 
     @Test
     fun `소원과 사주가 없는 회원에게 홈 오류와 빈 마이페이지를 반환한다`() {
-        val authorization = "Bearer ${accessTokenIssuer.issue(memberRepository.save(Member()).id)}"
+        val memberId = memberRepository.save(Member()).id
+        socialAccountRepository.save(SocialAccount(memberId, "KAKAO", "user-1"))
+        val authorization = "Bearer ${accessTokenIssuer.issue(memberId)}"
         api.get("/home", authorization).assertError(404, "WISH_NOT_FOUND")
 
         val page = api.get("/me", authorization)
         assertEquals(200, page.status, page.raw)
         val data = page.body["data"]
+        assertEquals("KAKAO", data["provider"].asString())
         assertTrue(data["saju"].isNull)
         assertEquals(0, data["stackedStoneCount"].asLong())
         assertEquals(0, data["fulfilledWishCount"].asLong())
         assertEquals(0, data["longestStreakDays"].asInt())
+    }
+
+    @Test
+    fun `마이페이지를 조회하는 사이에 탈퇴해 소셜 계정이 없으면 401 INVALID_ACCESS_TOKEN이다`() {
+        val memberId = memberRepository.save(Member()).id
+
+        api.get("/me", "Bearer ${accessTokenIssuer.issue(memberId)}").assertError(401, "INVALID_ACCESS_TOKEN")
     }
 
     @Test

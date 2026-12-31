@@ -115,6 +115,20 @@ class WithdrawalApiTest {
     }
 
     @Test
+    fun `마이페이지에서 받은 가입 벤더로 탈퇴할 수 있다`() {
+        for (provider in SocialProvider.entries) {
+            val member = login(provider)
+
+            val page = api.get("/me", member.bearer)
+
+            assertEquals(200, page.status, page.raw)
+            val joinedWith = SocialProvider.valueOf(page.body["data"]["provider"].asString())
+            assertEquals(provider, joinedWith)
+            assertEquals(204, withdraw(member, joinedWith).status)
+        }
+    }
+
+    @Test
     fun `탈퇴하면 모든 기기의 토큰이 바로 막히고 같은 계정으로 로그인하면 새 회원이 된다`() {
         val phone = login()
         val tablet = login()
