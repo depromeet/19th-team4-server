@@ -80,9 +80,19 @@ jobs:
     env:
       INPUT_SHA: ${{ inputs.sha }}
       # 공개 저장소라 로그에 서버 주소가 나오지 않도록 Secret으로 둔다
+      # DEPLOY_HOST는 SSH로 들어갈 서버 IP, PUBLIC_API_HOST는 밖에서 API를 부르는 도메인이다
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      PUBLIC_API_HOST: ${{ secrets.PUBLIC_API_HOST }}
       DEPLOY_USER: ${{ vars.DEPLOY_USER }}
     steps:
+      # 배포를 마친 뒤 헬스 체크에서야 실패하지 않도록 서버를 건드리기 전에 확인한다
+      - name: Check public API host
+        run: |
+          if [[ -z "$PUBLIC_API_HOST" || "$PUBLIC_API_HOST" == *[/:]* ]]; then
+            echo "::error::PUBLIC_API_HOST Secret에 API 도메인만 넣으세요 (https://나 경로 없이)"
+            exit 1
+          fi
+
       - name: Resolve image tag
         run: |
           tag="${INPUT_SHA:-$GITHUB_SHA}"
@@ -191,8 +201,8 @@ jobs:
       - name: Deploy
         run: ssh deploy /srv/moun/deploy/deploy.sh
 
-      # Nginx를 거쳐 밖에서도 HTTPS로 응답하는지 확인한다 (인증서도 함께 검증된다)
+      # 프론트처럼 API 도메인으로 Nginx를 거쳐 HTTPS로 응답하는지 확인한다 (도메인 인증서도 함께 검증된다)
       - name: Check health from outside
         run: |
-          body="$(curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "https://$DEPLOY_HOST/actuator/health")"
+          body="$(curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "https://$PUBLIC_API_HOST/actuator/health")"
           grep -q '"status":"UP"' <<<"$body"

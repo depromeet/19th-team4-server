@@ -25,6 +25,8 @@ class SecurityConfig {
             .logout { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .cors {}
+            // HSTS는 HTTPS를 받는 Nginx가 붙인다. 앱도 붙이면 먼저 온 앱의 값을 브라우저가 따라 Nginx 설정이 무시된다
+            .headers { headers -> headers.httpStrictTransportSecurity { it.disable() } }
             .authorizeHttpRequests { requests ->
                 requests.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 requests.requestMatchers(publicPaths).permitAll()
