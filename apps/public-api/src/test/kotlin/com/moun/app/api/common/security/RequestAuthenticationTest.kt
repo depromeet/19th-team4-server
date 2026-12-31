@@ -119,6 +119,14 @@ class RequestAuthenticationTest {
     }
 
     @Test
+    fun `Nginx가 HTTPS로 받아 넘긴 요청에도 앱은 HSTS 헤더를 붙이지 않는다`() {
+        val result = api.get("/actuator/health", headers = mapOf("X-Forwarded-Proto" to "https"))
+
+        assertEquals(200, result.status, result.raw)
+        assertEquals(null, result.headers.firstValue("Strict-Transport-Security").orElse(null))
+    }
+
+    @Test
     fun `Swagger 문서에 AuthMember 파라미터는 나오지 않는다`() {
         val operation = api.get("/v3/api-docs").body["paths"][AuthMemberTestController.PATH]["get"]
 

@@ -21,7 +21,11 @@ class SecurityTestApi(
 ) {
     private val client = HttpClient.newHttpClient()
 
-    fun get(path: String, authorization: String? = null) = send(request(path, authorization).GET())
+    fun get(path: String, authorization: String? = null, headers: Map<String, String> = emptyMap()) = send(
+        request(path, authorization)
+            .apply { headers.forEach { (name, value) -> header(name, value) } }
+            .GET(),
+    )
 
     fun post(path: String, json: String, authorization: String? = null) = send(
         request(path, authorization)
