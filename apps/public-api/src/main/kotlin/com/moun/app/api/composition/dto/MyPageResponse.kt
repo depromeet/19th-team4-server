@@ -1,11 +1,14 @@
 package com.moun.app.api.composition.dto
 
 import com.moun.app.api.saju.profile.service.SajuProfileView
+import com.moun.app.client.sociallogin.SocialProvider
 import com.moun.app.domain.saju.input.CalendarType
 import com.moun.app.domain.saju.input.Gender
 import io.swagger.v3.oas.annotations.media.Schema
 
 data class MyPageResponse(
+    @field:Schema(description = "가입한 소셜 로그인 벤더. 로그인과 회원 탈퇴 요청의 provider에 쓰는 값과 같다")
+    val provider: SocialProvider,
     val saju: MyPageSajuResponse?,
     val stackedStoneCount: Long,
     val fulfilledWishCount: Long,

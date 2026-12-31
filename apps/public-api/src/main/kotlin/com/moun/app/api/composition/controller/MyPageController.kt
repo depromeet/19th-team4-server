@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController
 @Tag(name = "마이페이지")
 @RestController
 class MyPageController(private val myPageService: MyPageService) {
-    @Operation(summary = "마이페이지 조회", description = "내 사주 정보와 쌓은 돌, 이룬 소원, 가장 긴 연속 기록을 조회합니다.")
+    @Operation(summary = "마이페이지 조회", description = "가입한 소셜 로그인 벤더와 내 사주 정보, 쌓은 돌, 이룬 소원, 가장 긴 연속 기록을 조회합니다.")
     @ApiResponse(responseCode = "200", description = "조회 성공. 등록한 사주 정보가 없으면 saju는 null")
     @ApiResponse(
         responseCode = "401",
