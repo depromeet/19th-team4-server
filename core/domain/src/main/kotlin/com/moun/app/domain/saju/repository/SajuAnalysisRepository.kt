@@ -62,6 +62,10 @@ interface SajuAnalysisRepository : JpaRepository<SajuAnalysis, Long> {
     )
     fun fail(id: Long, attempt: Int, now: LocalDateTime): Int
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM SajuAnalysis a WHERE a.memberId = :memberId")
+    fun deleteByMemberId(memberId: Long): Int
+
     private companion object {
         const val STATUS = "com.moun.app.domain.saju.entity.AnalysisStatus"
         const val PENDING = "$STATUS.PENDING"

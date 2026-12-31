@@ -181,6 +181,18 @@ class DailyFortuneApiTest {
     }
 
     @Test
+    fun `생성하는 동안 회원이 탈퇴하면 401이고 운세를 저장하지 않는다`() {
+        val member = memberWithProfile()
+        llm.onCall = { jdbc.update("UPDATE member SET withdrawn_at = NOW() WHERE id = ?", member.id) }
+
+        val response = get(member.id)
+
+        assertEquals(401, response.statusCode(), response.body())
+        assertEquals("INVALID_ACCESS_TOKEN", jsonMapper.readTree(response.body())["code"].asString())
+        assertEquals(0L, fortunes.count())
+    }
+
+    @Test
     fun `시간 초과는 500을 반환하고 다음 요청에서 다시 생성한다`() {
         val member = memberWithProfile()
         llm.timeoutFirst = true
@@ -408,11 +420,13 @@ class DailyFortuneApiTest {
         val calls = AtomicInteger()
         @Volatile var firstCalls: CountDownLatch? = null
         @Volatile var timeoutFirst = false
+        @Volatile var onCall: () -> Unit = {}
 
         override fun <T : Any> generate(request: LlmRequest, responseType: Class<T>): T {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive())
             assertTrue(request.timeout > Duration.ZERO && request.timeout <= Duration.ofSeconds(15))
             val call = calls.incrementAndGet()
+            onCall()
             firstCalls?.let {
                 it.countDown()
                 check(it.await(10, TimeUnit.SECONDS)) { "경쟁 요청이 생성에 진입하지 않았습니다." }
@@ -436,6 +450,7 @@ class DailyFortuneApiTest {
             calls.set(0)
             firstCalls = null
             timeoutFirst = false
+            onCall = {}
         }
     }
 

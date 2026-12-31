@@ -5,8 +5,11 @@ import com.moun.app.client.sociallogin.SocialProvider
 import com.moun.app.client.sociallogin.SocialUser
 import com.moun.app.client.sociallogin.config.SocialLoginProperties
 import com.moun.app.client.sociallogin.error.InvalidSocialCredentialException
+import com.moun.app.client.sociallogin.error.SocialAccountMismatchException
 import com.moun.app.client.sociallogin.error.SocialProviderException
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
@@ -22,11 +25,13 @@ import org.springframework.test.web.client.response.MockRestResponseCreators.wit
 import org.springframework.util.LinkedMultiValueMap
 import org.springframework.web.client.ResourceAccessException
 import org.springframework.web.client.RestClient
+import org.springframework.web.client.RestClientException
 import java.net.SocketTimeoutException
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 class KakaoLoginClientTest {
@@ -113,6 +118,94 @@ class KakaoLoginClientTest {
         assertFailsWith<ResourceAccessException> { client.authenticate(CREDENTIAL) }
     }
 
+    @Test
+    fun `인가 코드의 계정이 연결을 해제할 계정이면 그 계정의 토큰으로 연결을 해제한다`() {
+        respondToken(HttpStatus.OK, """{"access_token":"$ACCESS_TOKEN"}""")
+        respondUser()
+        server.expect(requestTo(KakaoLoginClient.UNLINK_URL))
+            .andExpect(method(HttpMethod.POST))
+            .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer $ACCESS_TOKEN"))
+            .andRespond(withSuccess("""{"id":1234567890}""", MediaType.APPLICATION_JSON))
+
+        client.unlink(CREDENTIAL, "1234567890")
+
+        server.verify()
+    }
+
+    @Test
+    fun `인가 코드의 계정이 연결을 해제할 계정과 다르면 연결 해제를 요청하지 않는다`() {
+        respondToken(HttpStatus.OK, """{"access_token":"$ACCESS_TOKEN"}""")
+        respondUser()
+
+        assertFailsWith<SocialAccountMismatchException> { client.unlink(CREDENTIAL, "9876543210") }
+
+        server.verify()
+    }
+
+    @Test
+    fun `연결 해제에 실패하면 HTTP 상태와 카카오 에러 코드를 남기고 토큰은 담지 않는다`() {
+        respondToken(HttpStatus.OK, """{"access_token":"$ACCESS_TOKEN"}""")
+        respondUser()
+        server.expect(requestTo(KakaoLoginClient.UNLINK_URL))
+            .andRespond(
+                withStatus(HttpStatus.UNAUTHORIZED).contentType(MediaType.APPLICATION_JSON)
+                    .body("""{"msg":"this access token does not exist: $ACCESS_TOKEN","code":-401}"""),
+            )
+
+        val exception = assertFailsWith<SocialProviderException> { client.unlink(CREDENTIAL, "1234567890") }
+
+        assertEquals("KAKAO 연결 해제 실패: status=401, error=-401", exception.message)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["""{"msg":"error","code":-1}""", """{"id":999}""", ""])
+    fun `200 응답이어도 해제한 계정을 확인하지 못하면 성공으로 보지 않는다`(body: String) {
+        respondToken(HttpStatus.OK, """{"access_token":"$ACCESS_TOKEN"}""")
+        respondUser()
+        server.expect(requestTo(KakaoLoginClient.UNLINK_URL))
+            .andRespond(withSuccess(body, MediaType.APPLICATION_JSON))
+
+        val exception = assertFailsWith<SocialProviderException> { client.unlink(CREDENTIAL, "1234567890") }
+
+        assertContains(exception.message!!, "KAKAO 연결 해제 실패: status=200")
+    }
+
+    @Test
+    fun `200 응답을 읽지 못하면 원인을 남기고 성공으로 보지 않는다`() {
+        respondToken(HttpStatus.OK, """{"access_token":"$ACCESS_TOKEN"}""")
+        respondUser()
+        server.expect(requestTo(KakaoLoginClient.UNLINK_URL))
+            .andRespond(withSuccess("<html>점검 중</html>", MediaType.TEXT_HTML))
+
+        val exception = assertFailsWith<SocialProviderException> { client.unlink(CREDENTIAL, "1234567890") }
+
+        assertIs<RestClientException>(exception.cause)
+    }
+
+    @Test
+    fun `연결을 해제할 때 인가 코드를 거절하면 거절 예외다`() {
+        respondToken(HttpStatus.BAD_REQUEST, """{"error":"invalid_grant","error_code":"KOE320"}""")
+
+        assertFailsWith<InvalidSocialCredentialException> { client.unlink(CREDENTIAL, "1234567890") }
+    }
+
+    @Test
+    fun `연결을 해제할 때 응답이 제때 오지 않으면 카카오 실패로 본다`() {
+        respondToken(HttpStatus.OK, """{"access_token":"$ACCESS_TOKEN"}""")
+        respondUser()
+        server.expect(requestTo(KakaoLoginClient.UNLINK_URL))
+            .andRespond(withException(SocketTimeoutException("Read timed out")))
+
+        val exception = assertFailsWith<SocialProviderException> { client.unlink(CREDENTIAL, "1234567890") }
+
+        assertIs<ResourceAccessException>(exception.cause)
+    }
+
+    private fun respondUser() {
+        server.expect(requestTo(KakaoLoginClient.USER_URL))
+            .andRespond(withSuccess("""{"id":1234567890}""", MediaType.APPLICATION_JSON))
+    }
+
     private fun respondToken(status: HttpStatus, body: String) {
         server.expect(requestTo(KakaoLoginClient.TOKEN_URL))
             .andRespond(withStatus(status).contentType(MediaType.APPLICATION_JSON).body(body))
@@ -123,6 +216,7 @@ class KakaoLoginClientTest {
         private const val CLIENT_SECRET = "kakao-client-secret"
         private const val REDIRECT_URI = "https://app.example.com/oauth/kakao"
         private const val CODE = "kakao-authorization-code"
+        private const val ACCESS_TOKEN = "kakao-access-token"
         private val CREDENTIAL = SocialCredential.AuthorizationCode(CODE, REDIRECT_URI, "kakao-state")
     }
 }

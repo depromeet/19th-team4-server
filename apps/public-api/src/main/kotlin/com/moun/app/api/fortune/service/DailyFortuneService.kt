@@ -14,10 +14,12 @@ import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.fortune.entity.DailyFortune
 import com.moun.app.domain.fortune.error.FortuneErrorCode
 import com.moun.app.domain.fortune.repository.DailyFortuneRepository
+import com.moun.app.domain.member.repository.MemberRepository
 import com.moun.app.domain.saju.calculation.ganji.FourPillars
 import com.moun.app.domain.saju.calculation.ganji.Pillar
 import com.moun.app.domain.saju.calculation.port.DailyFortuneText
 import com.moun.app.domain.saju.entity.ResultFormat
+import com.moun.app.support.error.CommonErrorCode
 import com.moun.app.support.error.DomainException
 import org.hibernate.exception.ConstraintViolationException
 import org.springframework.dao.DataIntegrityViolationException
@@ -39,6 +41,7 @@ import java.time.LocalDate
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class DailyFortuneService(
     private val repository: DailyFortuneRepository,
+    private val memberRepository: MemberRepository,
     private val profileReader: SajuProfileReader,
     private val calculation: SajuCalculation,
     private val generator: DailyFortuneGenerator,
@@ -76,7 +79,11 @@ class DailyFortuneService(
         }
 
         val saved = try {
-            checkNotNull(write.execute { repository.saveAndFlush(fortune) })
+            checkNotNull(write.execute {
+                memberRepository.findActiveByIdForUpdate(memberId)
+                    ?: throw DomainException(CommonErrorCode.INVALID_ACCESS_TOKEN, "운세를 만드는 동안 탈퇴한 회원")
+                repository.saveAndFlush(fortune)
+            })
         } catch (e: DataIntegrityViolationException) {
             val constraint = e.hibernateConstraintName()?.substringAfterLast('.')
             if (constraint != MEMBER_DATE_CONSTRAINT) throw e
