@@ -1,5 +1,6 @@
 package com.moun.app.domain.stone.repository
 
+import com.moun.app.domain.stone.entity.StoneMilestone
 import com.moun.app.support.testsupport.db.MySqlTestContainer
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -19,6 +20,26 @@ class StoneMilestoneMigrationTest @Autowired constructor(
     private val jdbc: JdbcTemplate,
     private val milestones: StoneMilestoneRepository,
 ) {
+    @Test
+    fun `코드의 달성 단계는 모두 stone_milestone의 CHECK를 통과한다`() {
+        // 코드에만 단계를 더하면 그 단계를 넘는 쌓기가 CHECK 위반으로 롤백된다
+        jdbc.update(
+            """
+            INSERT INTO stone (id, wish_id, member_id, type, element, status, stack_order,
+                stone_date, granted_at, stacked_at, height_mm, horizontal_offset_percent, created_at, updated_at)
+            VALUES (-1, 1, 1, 'FOUNDATION', 'WOOD', 'STACKED', 0, CURRENT_DATE, NOW(), NOW(), 25, 0, NOW(), NOW())
+            """.trimIndent(),
+        )
+        StoneMilestone.THRESHOLDS_MM.forEach { mm ->
+            jdbc.update(
+                "INSERT INTO stone_milestone (wish_id, threshold_mm, stone_id, achieved_at) VALUES (1, ?, -1, NOW())",
+                mm,
+            )
+        }
+
+        assertEquals(StoneMilestone.THRESHOLDS_MM, milestones.findAll().map { it.thresholdMm }.sorted())
+    }
+
     @Test
     fun `기존 550mm 탑과 5m 탑에서 소원별로 처음 통과한 돌과 시각만 기록한다`() {
         val start = LocalDateTime.of(2026, 12, 1, 0, 0)

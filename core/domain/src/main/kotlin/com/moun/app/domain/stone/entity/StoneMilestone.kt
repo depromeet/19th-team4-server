@@ -19,7 +19,8 @@ class StoneMilestone private constructor(
     val id: Long = 0
 
     companion object {
-        private val THRESHOLDS_MM = listOf(200, 500, 1000, 1800, 3000, 5000)
+        // stone_milestone의 CHECK(chk_stone_milestone_threshold)가 받는 값과 같아야 한다
+        internal val THRESHOLDS_MM = listOf(200, 500, 1000, 1800, 3000, 5000)
 
         fun achievedBy(stone: Stone, towerHeightMm: Long): StoneMilestone? {
             check(stone.status == StoneStatus.STACKED)
