@@ -19,7 +19,7 @@ class StoneMilestone private constructor(
     val id: Long = 0
 
     companion object {
-        private val thresholdsMm = listOf(200, 500, 1000, 1800, 3000, 5000)
+        private val THRESHOLDS_MM = listOf(200, 500, 1000, 1800, 3000, 5000)
 
         fun achievedBy(stone: Stone, towerHeightMm: Long): StoneMilestone? {
             check(stone.status == StoneStatus.STACKED)
@@ -30,6 +30,6 @@ class StoneMilestone private constructor(
 
         // 한 돌은 최대 30mm여서 한 번에 두 단계를 넘지 않는다.
         internal fun crossedThreshold(beforeMm: Long, afterMm: Long): Int? =
-            thresholdsMm.firstOrNull { beforeMm < it && it <= afterMm }
+            THRESHOLDS_MM.firstOrNull { beforeMm < it && it <= afterMm }
     }
 }
