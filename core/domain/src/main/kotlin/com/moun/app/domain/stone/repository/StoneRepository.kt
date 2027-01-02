@@ -20,8 +20,21 @@ interface StoneRepository : JpaRepository<Stone, Long> {
     @Query("select stone from Stone stone where stone.id = :id and stone.memberId = :memberId")
     fun findOwnedForUpdate(id: Long, memberId: Long): Stone?
 
-    @Query("select max(stone.stackOrder) from Stone stone where stone.wishId = :wishId")
-    fun findMaxStackOrder(wishId: Long): Int?
+    // SUM은 NULL을 무시하므로 미보정 돌이 있는 탑은 높이를 반환하지 않는다.
+    @Query(
+        """
+        select max(s.stackOrder) as lastOrder,
+               case when count(s) = count(s.heightMm) then coalesce(sum(s.heightMm), 0L) else null end as heightMm
+        from Stone s
+        where s.wishId = :wishId and s.status = com.moun.app.domain.stone.entity.StoneStatus.STACKED
+        """,
+    )
+    fun findTowerSummary(wishId: Long): TowerSummary
+
+    interface TowerSummary {
+        val lastOrder: Int?
+        val heightMm: Long?
+    }
 
     @Query(
         """

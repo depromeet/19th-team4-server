@@ -3,9 +3,9 @@ package com.moun.app.api.stone
 import com.moun.app.api.auth.service.AccessTokenIssuer
 import com.moun.app.api.stone.service.StoneAssetCatalog
 import com.moun.app.api.stone.service.StoneMissionService
+import com.moun.app.api.stone.service.StoneQueryService
 import com.moun.app.api.stone.service.catalogOf
 import com.moun.app.api.stone.service.foundationAsset
-import com.moun.app.api.stone.service.StoneQueryService
 import com.moun.app.domain.ReferenceTables
 import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.mission.event.DailyMissionCompleted
@@ -22,7 +22,9 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.boot.testcontainers.context.ImportTestcontainers
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.core.io.ClassPathResource
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator
 import org.springframework.test.context.bean.override.convention.TestBean
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
@@ -96,13 +98,15 @@ class StoneApiTest {
         val first = grant(1L, day)
         val second = grant(2L, day.plusDays(1))
 
-        val responses = listOf(first, second).map { id ->
-            client.sendAsync(request("POST", "/stones/$id/stack"), HttpResponse.BodyHandlers.ofString())
-        }.map { parse(it.get(20, TimeUnit.SECONDS), 200) }
+        val responses = stackTogether(first, second)
 
-        assertEquals(setOf(1, 2), responses.map { it["data"]["stackOrder"].asInt() }.toSet())
-        assertEquals(setOf("STACKED"), responses.map { it["data"]["status"].asString() }.toSet())
-        assertEquals(responses.first(), call("POST", "/stones/$first/stack", 200))
+        assertEquals(setOf(1, 2), responses.map { it["stackOrder"].asInt() }.toSet())
+        assertEquals(setOf("STACKED"), responses.map { it["status"].asString() }.toSet())
+        val retry = call("POST", "/stones/$first/stack", 200)["data"]
+        val last = responses.single { it["stackOrder"].asInt() == 2 }
+        assertEquals(last["towerHeightMm"], retry["towerHeightMm"])
+        assertEquals(responses.first()["stackOrder"], retry["stackOrder"])
+        assertTrue(retry["achievedMilestoneMm"].isNull)
     }
 
     @Test
@@ -178,9 +182,7 @@ class StoneApiTest {
         assertTrue(pending["heightMm"].isNull)
         assertTrue(pending["horizontalOffsetPercent"].isNull)
 
-        val responses = List(2) {
-            client.sendAsync(request("POST", "/stones/$id/stack"), HttpResponse.BodyHandlers.ofString())
-        }.map { parse(it.get(20, TimeUnit.SECONDS), 200)["data"] }
+        val responses = stackTogether(id, id)
         assertEquals(responses.first(), responses.last())
         val stacked = responses.first()
         assertEquals("FOUNDATION", stacked["assetType"].asString())
@@ -189,7 +191,15 @@ class StoneApiTest {
         assertTrue(stacked["heightMm"].asInt() in 25..30)
         assertTrue(kotlin.math.abs(stacked["horizontalOffsetPercent"].asInt()) in 1..8)
         val home = call("GET", "/home", 200)["data"]
-        assertEquals(stacked, home["stackedStones"][1])
+        val homeStone = home["stackedStones"][1]
+        assertEquals(id, homeStone["id"].asLong())
+        assertEquals(stacked["heightMm"], homeStone["heightMm"])
+        assertEquals(stacked["assetUrl"], homeStone["assetUrl"])
+        assertEquals(stacked["horizontalOffsetPercent"], homeStone["horizontalOffsetPercent"])
+        assertEquals(checkNotNull(foundation.heightMm) + stacked["heightMm"].asInt(), home["towerHeightMm"].asInt())
+        assertEquals(stacked["towerHeightMm"], home["towerHeightMm"])
+        assertTrue(stacked["achievedMilestoneMm"].isNull)
+        assertFalse(homeStone.has("achievedMilestoneMm"))
         assertEquals(0, home["receivedStones"].size())
     }
 
@@ -209,9 +219,95 @@ class StoneApiTest {
     @Test
     fun `OpenAPI에 돌 역할과 이미지 종류 및 배치 필드를 함께 공개한다`() {
         val schemas = call("GET", "/v3/api-docs", 200, memberId = null)["components"]["schemas"]
+        val stack = schemas["StoneStackResponse"]["properties"]
+        assertTrue(stack.has("towerHeightMm") && stack.has("achievedMilestoneMm"), stack.toString())
+        assertFalse(stack.has("stone"))
+        assertTrue(schemas["HomeResponse"]["properties"].has("towerHeightMm"))
         val properties = schemas["StoneResponse"]["properties"]
         for (field in listOf("type", "assetType", "assetNo", "assetUrl", "heightMm", "horizontalOffsetPercent")) {
             assertTrue(properties.has(field), field)
+            assertTrue(stack.has(field), field)
+        }
+    }
+
+    @Test
+    fun `같은 돌로 동시에 기준을 넘으면 한 응답만 달성하고 이후 재요청은 현재 높이만 준다`() {
+        prepareTower()
+        val id = grant(10L, day)
+        val results = stackTogether(id, id)
+        val achievements = results.map { it["achievedMilestoneMm"] }
+        assertEquals(1, achievements.count { it.isNull })
+        assertEquals(200, achievements.single { !it.isNull }.asInt())
+        assertEquals(results.first()["towerHeightMm"], results.last()["towerHeightMm"])
+        val height = results.first()["towerHeightMm"].asInt()
+        assertEquals(186 + results.first()["heightMm"].asInt(), height)
+        assertEquals(id, jdbc.queryForObject("SELECT stone_id FROM stone_milestone", Long::class.java))
+        val retry = call("POST", "/stones/$id/stack", 200)["data"]
+        assertTrue(retry["achievedMilestoneMm"].isNull)
+        assertEquals(height, retry["towerHeightMm"].asInt())
+    }
+
+    @Test
+    fun `서로 다른 돌이 동시에 기준을 넘어도 순서와 높이를 직렬로 계산한다`() {
+        prepareTower()
+        val first = grant(10L, day)
+        val second = grant(11L, day.plusDays(1))
+        val (a, b) = stackTogether(first, second).sortedBy { it["stackOrder"].asInt() }
+        assertEquals(200, a["achievedMilestoneMm"].asInt())
+        assertTrue(b["achievedMilestoneMm"].isNull)
+        assertEquals(186 + a["heightMm"].asInt(), a["towerHeightMm"].asInt())
+        assertEquals(a["towerHeightMm"].asInt() + b["heightMm"].asInt(), b["towerHeightMm"].asInt())
+        assertEquals(a["id"].asLong(), jdbc.queryForObject("SELECT stone_id FROM stone_milestone", Long::class.java))
+    }
+
+    @Test
+    fun `달성 이력 저장에 실패하면 돌 배치도 롤백한다`() {
+        prepareTower()
+        val id = grant(10L, day)
+        jdbc.update(
+            "INSERT INTO stone_milestone (wish_id, threshold_mm, stone_id, achieved_at) VALUES (?, 200, ?, NOW())",
+            wish, queries.listForWish(wish, owner).first().id,
+        )
+        call("POST", "/stones/$id/stack", 500)
+        val pending = missionStones.getByDailyMissionId(10L, owner)
+        assertEquals(StoneStatus.RECEIVED, pending.status)
+        assertNull(pending.stackOrder)
+        assertNull(pending.heightMm)
+        assertNull(pending.horizontalOffsetPercent)
+    }
+
+    private fun stackTogether(first: Long, second: Long): List<JsonNode> =
+        listOf(first, second).map { id ->
+            client.sendAsync(request("POST", "/stones/$id/stack"), HttpResponse.BodyHandlers.ofString())
+        }.map { parse(it.get(20, TimeUnit.SECONDS), 200)["data"] }
+
+    @Test
+    fun `이미 550mm까지 쌓은 소원은 다음 돌에서 과거 달성을 재노출하지 않는다`() {
+        prepareTower(22, 25, 25)
+        val migration = ClassPathResource("db/migration/V202612290124__backfill_stone_milestones.sql")
+        ResourceDatabasePopulator(migration).execute(dataSource)
+        val id = grant(30L, day)
+        val response = call("POST", "/stones/$id/stack", 200)["data"]
+        assertTrue(response["achievedMilestoneMm"].isNull)
+        assertEquals(550 + response["heightMm"].asInt(), response["towerHeightMm"].asInt())
+        assertEquals(
+            listOf(200, 500),
+            jdbc.queryForList("SELECT threshold_mm FROM stone_milestone ORDER BY threshold_mm", Int::class.java),
+        )
+    }
+
+    // 기본값은 30 + 26 × 6 = 186mm. 다음 돌의 랜덤 높이에 관계없이 200mm를 통과한다.
+    private fun prepareTower(count: Int = 7, foundationMm: Int = 30, missionMm: Int = 26) {
+        jdbc.update("UPDATE stone SET height_mm = ? WHERE wish_id = ?", foundationMm, wish)
+        for (order in 1 until count) {
+            val id = grant(order.toLong(), day.minusDays(order.toLong()))
+            jdbc.update(
+                """
+                UPDATE stone SET status = 'STACKED', stack_order = ?, stacked_at = NOW(),
+                    height_mm = ?, horizontal_offset_percent = -3 WHERE id = ?
+                """.trimIndent(),
+                order, missionMm, id,
+            )
         }
     }
 

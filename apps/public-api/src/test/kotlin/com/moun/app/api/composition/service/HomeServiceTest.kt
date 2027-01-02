@@ -80,6 +80,7 @@ class HomeServiceTest {
         assertEquals(listOf(foundation, stackedMission), home.stackedStones)
         assertEquals(listOf(receivedMission), home.receivedStones)
         assertEquals(2, home.stackedStoneCount)
+        assertEquals(53L, home.towerHeightMm)
         assertEquals("산책", home.dailyMission.name)
         assertEquals(DailyMissionStatus.COMPLETED, home.dailyMission.status)
         verify(exactly = 1) { missions.getOrAssignSummary(7, today) }
