@@ -165,7 +165,6 @@ class StoneApiTest {
     @Test
     fun `천간 이미지를 받은 미션돌을 동시에 쌓아도 이미지와 배치는 한 번만 정해진다`() {
         val foundation = queries.listForWish(wish, owner).single()
-        jdbc.update("INSERT INTO member (id, created_at, updated_at) VALUES (?, NOW(), NOW())", owner)
         val id = grant(1L, businessDay.today())
         val received = missionStones.getByDailyMissionId(1L, owner)
         assertEquals(StoneType.MISSION, received.type)
