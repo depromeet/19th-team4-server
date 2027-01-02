@@ -13,6 +13,7 @@ import java.net.http.HttpHeaders
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Instant
+import java.util.concurrent.CompletableFuture
 import kotlin.test.assertEquals
 
 class SecurityTestApi(
@@ -21,13 +22,23 @@ class SecurityTestApi(
 ) {
     private val client = HttpClient.newHttpClient()
 
-    fun get(path: String, authorization: String? = null) = send(request(path, authorization).GET())
+    fun get(path: String, authorization: String? = null, headers: Map<String, String> = emptyMap()) = send(
+        request(path, authorization)
+            .apply { headers.forEach { (name, value) -> header(name, value) } }
+            .GET(),
+    )
 
     fun post(path: String, json: String, authorization: String? = null) = send(
         request(path, authorization)
             .POST(HttpRequest.BodyPublishers.ofString(json))
             .header("Content-Type", "application/json"),
     )
+
+    fun delete(path: String, json: String, authorization: String? = null) = send(deleteRequest(path, json, authorization))
+
+    fun deleteAsync(path: String, json: String, authorization: String? = null): CompletableFuture<Result> =
+        client.sendAsync(deleteRequest(path, json, authorization).build(), HttpResponse.BodyHandlers.ofString())
+            .thenApply { Result(it.statusCode(), it.body(), it.headers(), jsonMapper) }
 
     fun preflight(path: String, origin: String) = send(
         request(path, null)
@@ -36,6 +47,10 @@ class SecurityTestApi(
             .header("Access-Control-Request-Method", "GET")
             .header("Access-Control-Request-Headers", "authorization"),
     )
+
+    private fun deleteRequest(path: String, json: String, authorization: String?) = request(path, authorization)
+        .method("DELETE", HttpRequest.BodyPublishers.ofString(json))
+        .header("Content-Type", "application/json")
 
     private fun request(path: String, authorization: String?): HttpRequest.Builder =
         HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))

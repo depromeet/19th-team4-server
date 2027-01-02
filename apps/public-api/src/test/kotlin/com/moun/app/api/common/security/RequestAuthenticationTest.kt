@@ -2,7 +2,14 @@ package com.moun.app.api.common.security
 
 import com.moun.app.api.auth.service.AccessTokenIssuer
 import com.moun.apitest.security.AuthMemberTestController
+import com.moun.app.domain.ReferenceTables
+import com.moun.app.domain.auth.entity.SocialAccount
+import com.moun.app.domain.auth.repository.SocialAccountRepository
+import com.moun.app.domain.member.entity.Member
+import com.moun.app.domain.member.repository.MemberRepository
+import com.moun.app.support.testsupport.db.DatabaseCleaner
 import com.moun.app.support.testsupport.db.MySqlTestContainer
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -13,7 +20,9 @@ import org.springframework.security.oauth2.jwt.JwtEncoder
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder
 import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
+import java.time.LocalDateTime
 import javax.crypto.spec.SecretKeySpec
+import javax.sql.DataSource
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -33,7 +42,19 @@ class RequestAuthenticationTest {
     @Autowired
     private lateinit var jwtEncoder: JwtEncoder
 
+    @Autowired
+    private lateinit var memberRepository: MemberRepository
+
+    @Autowired
+    private lateinit var socialAccountRepository: SocialAccountRepository
+
+    @Autowired
+    private lateinit var dataSource: DataSource
+
     private val api by lazy { SecurityTestApi(port, jsonMapper) }
+
+    @AfterEach
+    fun tearDown() = DatabaseCleaner(dataSource, ReferenceTables.NAMES).clean()
 
     @Test
     fun `Access Token이 없으면 401 MISSING_ACCESS_TOKEN이다`() {
@@ -51,13 +72,14 @@ class RequestAuthenticationTest {
 
     @Test
     fun `형식이 틀렸거나 서명이 다르거나 만료됐거나 sub가 회원 ID가 아닌 토큰은 401 INVALID_ACCESS_TOKEN이다`() {
+        val memberId = memberRepository.save(Member()).id.toString()
         val now = Instant.now()
         val otherKeyEncoder = NimbusJwtEncoder.withSecretKey(SecretKeySpec(ByteArray(32) { 1 }, "HmacSHA256")).build()
 
         listOf(
             "not-a-jwt",
-            otherKeyEncoder.encodeToken("7", now, now.plusSeconds(600)),
-            jwtEncoder.encodeToken("7", now.minusSeconds(7200), now.minusSeconds(3600)),
+            otherKeyEncoder.encodeToken(memberId, now, now.plusSeconds(600)),
+            jwtEncoder.encodeToken(memberId, now.minusSeconds(7200), now.minusSeconds(3600)),
             jwtEncoder.encodeToken("not-a-member-id", now, now.plusSeconds(600)),
         ).forEach { token ->
             api.get(AuthMemberTestController.PATH, "Bearer $token").assertError(401, "INVALID_ACCESS_TOKEN")
@@ -66,10 +88,22 @@ class RequestAuthenticationTest {
 
     @Test
     fun `유효한 토큰이면 Controller가 AuthMember로 회원 ID를 받는다`() {
-        val result = api.get(AuthMemberTestController.PATH, "Bearer ${accessTokenIssuer.issue(7)}")
+        val memberId = memberRepository.save(Member()).id
+
+        val result = api.get(AuthMemberTestController.PATH, "Bearer ${accessTokenIssuer.issue(memberId)}")
 
         assertEquals(200, result.status, result.raw)
-        assertEquals(7, result.body["data"].asLong())
+        assertEquals(memberId, result.body["data"].asLong())
+    }
+
+    @Test
+    fun `없거나 탈퇴한 회원의 토큰은 만료 전이라도 401 INVALID_ACCESS_TOKEN이다`() {
+        val withdrawn = memberRepository.save(Member().apply { withdraw(LocalDateTime.now()) })
+
+        for (memberId in listOf(withdrawn.id, Long.MAX_VALUE)) {
+            api.get(AuthMemberTestController.PATH, "Bearer ${accessTokenIssuer.issue(memberId)}")
+                .assertError(401, "INVALID_ACCESS_TOKEN")
+        }
     }
 
     @Test
@@ -81,16 +115,26 @@ class RequestAuthenticationTest {
 
     @Test
     fun `소원과 사주가 없는 회원에게 홈 오류와 빈 마이페이지를 반환한다`() {
-        val authorization = "Bearer ${accessTokenIssuer.issue(Long.MAX_VALUE)}"
+        val memberId = memberRepository.save(Member()).id
+        socialAccountRepository.save(SocialAccount(memberId, "KAKAO", "user-1"))
+        val authorization = "Bearer ${accessTokenIssuer.issue(memberId)}"
         api.get("/home", authorization).assertError(404, "WISH_NOT_FOUND")
 
         val page = api.get("/me", authorization)
         assertEquals(200, page.status, page.raw)
         val data = page.body["data"]
+        assertEquals("KAKAO", data["provider"].asString())
         assertTrue(data["saju"].isNull)
         assertEquals(0, data["stackedStoneCount"].asLong())
         assertEquals(0, data["fulfilledWishCount"].asLong())
         assertEquals(0, data["longestStreakDays"].asInt())
+    }
+
+    @Test
+    fun `마이페이지를 조회하는 사이에 탈퇴해 소셜 계정이 없으면 401 INVALID_ACCESS_TOKEN이다`() {
+        val memberId = memberRepository.save(Member()).id
+
+        api.get("/me", "Bearer ${accessTokenIssuer.issue(memberId)}").assertError(401, "INVALID_ACCESS_TOKEN")
     }
 
     @Test
@@ -116,6 +160,14 @@ class RequestAuthenticationTest {
             assertEquals(200, api.get("/actuator/health", authorization).status)
             assertEquals(200, api.get("/v3/api-docs", authorization).status)
         }
+    }
+
+    @Test
+    fun `Nginx가 HTTPS로 받아 넘긴 요청에도 앱은 HSTS 헤더를 붙이지 않는다`() {
+        val result = api.get("/actuator/health", headers = mapOf("X-Forwarded-Proto" to "https"))
+
+        assertEquals(200, result.status, result.raw)
+        assertEquals(null, result.headers.firstValue("Strict-Transport-Security").orElse(null))
     }
 
     @Test

@@ -1,9 +1,11 @@
 package com.moun.app.api.composition.service
 
+import com.moun.app.api.auth.service.SocialAccountReader
 import com.moun.app.api.saju.profile.service.SajuProfileReader
 import com.moun.app.api.saju.profile.service.SajuProfileView
 import com.moun.app.api.stone.service.StoneQueryService
 import com.moun.app.api.wish.service.WishService
+import com.moun.app.client.sociallogin.SocialProvider
 import com.moun.app.domain.saju.input.CalendarType
 import com.moun.app.domain.saju.input.Gender
 import io.mockk.every
@@ -15,6 +17,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class MyPageServiceTest {
+    private val socialAccounts = mockk<SocialAccountReader> { every { getProvider(7) } returns SocialProvider.NAVER }
+
     @Test
     fun `사주 미등록 회원의 기록을 해당 회원으로 조회한다`() {
         val sajuProfiles = mockk<SajuProfileReader>()
@@ -27,8 +31,9 @@ class MyPageServiceTest {
         every { stones.listMissionDates(7) } returns
             listOf(first.plusDays(5), first.plusDays(1), first, first.plusDays(1))
 
-        val page = MyPageService(sajuProfiles, stones, wishes).get(7)
+        val page = MyPageService(socialAccounts, sajuProfiles, stones, wishes).get(7)
 
+        assertEquals(SocialProvider.NAVER, page.provider)
         assertNull(page.saju)
         assertEquals(4L, page.stackedStoneCount)
         assertEquals(2L, page.fulfilledWishCount)
@@ -54,7 +59,7 @@ class MyPageServiceTest {
         }
         val wishes = mockk<WishService> { every { countFulfilled(7) } returns 0 }
 
-        val saju = assertNotNull(MyPageService(sajuProfiles, stones, wishes).get(7).saju)
+        val saju = assertNotNull(MyPageService(socialAccounts, sajuProfiles, stones, wishes).get(7).saju)
 
         assertEquals("모운", saju.name)
         assertEquals("1996-10-15", saju.birthDate)

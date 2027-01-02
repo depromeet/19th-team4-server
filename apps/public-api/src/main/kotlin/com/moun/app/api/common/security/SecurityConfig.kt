@@ -1,5 +1,6 @@
 package com.moun.app.api.common.security
 
+import com.moun.app.domain.member.repository.MemberRepository
 import com.moun.app.support.web.error.ApiErrorResponseWriter
 import jakarta.servlet.DispatcherType
 import org.springframework.context.annotation.Bean
@@ -17,7 +18,12 @@ import org.springframework.security.web.util.matcher.RequestMatcher
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
     @Bean
-    fun securityFilterChain(http: HttpSecurity, jwtDecoder: JwtDecoder, writer: ApiErrorResponseWriter): SecurityFilterChain {
+    fun securityFilterChain(
+        http: HttpSecurity,
+        jwtDecoder: JwtDecoder,
+        writer: ApiErrorResponseWriter,
+        memberRepository: MemberRepository,
+    ): SecurityFilterChain {
         val entryPoint = ApiAuthenticationEntryPoint(writer)
         val accessDeniedHandler = ApiAccessDeniedHandler(writer)
         http
@@ -25,6 +31,8 @@ class SecurityConfig {
             .logout { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .cors {}
+            // HSTS는 HTTPS를 받는 Nginx가 붙인다. 앱도 붙이면 먼저 온 앱의 값을 브라우저가 따라 Nginx 설정이 무시된다
+            .headers { headers -> headers.httpStrictTransportSecurity { it.disable() } }
             .authorizeHttpRequests { requests ->
                 requests.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 requests.requestMatchers(publicPaths).permitAll()
@@ -32,7 +40,7 @@ class SecurityConfig {
             }
             .oauth2ResourceServer { resourceServer ->
                 resourceServer.bearerTokenResolver(bearerTokenResolver())
-                resourceServer.jwt { it.decoder(jwtDecoder).jwtAuthenticationConverter(AuthMemberConverter()) }
+                resourceServer.jwt { it.decoder(jwtDecoder).jwtAuthenticationConverter(AuthMemberConverter(memberRepository)) }
                 resourceServer.authenticationEntryPoint(entryPoint)
                 resourceServer.accessDeniedHandler(accessDeniedHandler)
             }

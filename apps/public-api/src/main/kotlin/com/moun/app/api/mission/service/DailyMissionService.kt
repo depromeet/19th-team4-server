@@ -290,7 +290,7 @@ class DailyMissionService(
         daily.snapshot ?: MissionSnapshot.from(missions.findById(daily.missionId).orElseThrow())
 
     private fun lockMember(memberId: Long) {
-        members.findByIdForUpdate(memberId) ?: throw DomainException(MissionErrorCode.MISSION_NOT_FOUND)
+        members.findActiveByIdForUpdate(memberId) ?: throw DomainException(MissionErrorCode.MISSION_NOT_FOUND)
     }
 
     private fun ownedForUpdate(memberId: Long, id: Long): DailyMission =

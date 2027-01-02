@@ -6,6 +6,7 @@ import com.moun.app.domain.stone.entity.StoneType
 import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import java.time.LocalDate
 
@@ -43,4 +44,8 @@ interface StoneRepository : JpaRepository<Stone, Long> {
         """,
     )
     fun findDatesByMemberIdAndType(memberId: Long, type: StoneType): List<LocalDate>
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("DELETE FROM Stone s WHERE s.memberId = :memberId")
+    fun deleteByMemberId(memberId: Long): Int
 }

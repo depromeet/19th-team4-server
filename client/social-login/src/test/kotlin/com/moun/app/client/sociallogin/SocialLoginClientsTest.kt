@@ -34,5 +34,7 @@ class SocialLoginClientsTest {
 
     private class FakeClient(override val provider: SocialProvider) : SocialLoginClient {
         override fun authenticate(credential: SocialCredential) = SocialUser(provider, "id")
+
+        override fun unlink(credential: SocialCredential, providerUserId: String) = Unit
     }
 }

@@ -22,5 +22,7 @@ object AppContext {
         "mission" to setOf("member", "saju", "wish", "fortune"),
         // 소원과 개운법이 발행한 이벤트를 받아 돌을 만든다. wish, mission은 stone을 의존하지 않는다
         "stone" to setOf("member", "wish", "mission"),
+        // 회원 탈퇴는 모든 컨텍스트의 기록을 지워야 해서 member와 따로 적는다
+        "member.withdrawal" to setOf("member", "auth", "saju", "fortune", "wish", "mission", "stone"),
     )
 }
