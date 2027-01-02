@@ -2,6 +2,7 @@ package com.moun.app.domain.stone.repository
 
 import com.moun.app.domain.saju.calculation.ganji.HeavenlyStem
 import com.moun.app.domain.stone.entity.Stone
+import com.moun.app.domain.stone.entity.StoneImage
 import com.moun.app.domain.stone.entity.StoneType
 import com.moun.app.support.testsupport.db.MySqlTestContainer
 import org.junit.jupiter.api.Test
@@ -48,7 +49,7 @@ class StoneAssetRepositoryTest {
     @Test
     fun `목록에 없는 번호를 받은 돌은 저장되지 않는다`() {
         assertFailsWith<DataIntegrityViolationException> {
-            stoneRepository.saveAndFlush(Stone.mission(1L, 1L, 10L, "FIRE", 108, DAY, NOW))
+            stoneRepository.saveAndFlush(Stone.mission(1L, 1L, 10L, "FIRE", StoneImage(StoneType.MISSION, 108), DAY, NOW))
         }
     }
 

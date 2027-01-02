@@ -1,12 +1,12 @@
 package com.moun.app.api.stone.service
 
-import com.moun.app.api.stone.config.StoneAssetProperties
 import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.mission.event.DailyMissionCompleted
 import com.moun.app.domain.stone.entity.Stone
+import com.moun.app.domain.stone.entity.StoneStatus
+import com.moun.app.domain.stone.entity.StoneType
 import com.moun.app.domain.stone.repository.StoneRepository
 import org.springframework.context.event.EventListener
-import org.springframework.data.domain.Limit
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -17,7 +17,6 @@ import java.time.LocalDateTime
 class DailyMissionCompletedListener(
     private val stoneRepository: StoneRepository,
     private val assetPicker: MissionAssetPicker,
-    private val assetProperties: StoneAssetProperties,
     private val clock: Clock,
 ) {
     @EventListener
@@ -27,18 +26,17 @@ class DailyMissionCompletedListener(
             return
         }
 
-        val recent = if (assetProperties.recent == 0) {
-            emptyList()
-        } else {
-            stoneRepository.findRecentAssetNosByWishId(event.wishId, Limit.of(assetProperties.recent))
-        }
+        val foundation = stoneRepository.findByWishIdAndMemberIdAndType(event.wishId, event.memberId, StoneType.FOUNDATION)
+        // 최근 세 돌을 먼저 고른다. 번호가 없거나 같은 이미지가 여러 번 나와도 네 번째 돌은 제외하지 않는다.
+        val recent = stoneRepository.findTop3ByWishIdAndStatusOrderByStackOrderDesc(event.wishId, StoneStatus.STACKED)
+            .mapNotNull { it.image }.toSet()
         stoneRepository.save(
             Stone.mission(
                 dailyMissionId = event.dailyMissionId,
                 wishId = event.wishId,
                 memberId = event.memberId,
                 element = event.element,
-                assetNo = assetPicker.pick(recent),
+                image = assetPicker.pick(foundation?.dayStem, recent),
                 date = event.date,
                 grantedAt = LocalDateTime.ofInstant(clock.instant(), BusinessDay.ZONE),
             ),

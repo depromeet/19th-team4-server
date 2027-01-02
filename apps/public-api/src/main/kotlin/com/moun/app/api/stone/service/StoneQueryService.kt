@@ -34,7 +34,10 @@ class StoneQueryService(
                 StoneDetailResponse.Foundation(
                     date = stone.stoneDate,
                     content = wish.content,
-                    assetNo = stone.assetNo,
+                    heightMm = stone.heightMm,
+                    horizontalOffsetPercent = stone.horizontalOffsetPercent,
+                    assetType = stone.image?.type,
+                    assetNo = stone.image?.number,
                     assetUrl = assetUrls.of(stone),
                 )
             }
@@ -44,7 +47,10 @@ class StoneQueryService(
                     date = stone.stoneDate,
                     name = mission.name,
                     record = mission.record,
-                    assetNo = stone.assetNo,
+                    heightMm = stone.heightMm,
+                    horizontalOffsetPercent = stone.horizontalOffsetPercent,
+                    assetType = stone.image?.type,
+                    assetNo = stone.image?.number,
                     assetUrl = assetUrls.of(stone),
                 )
             }

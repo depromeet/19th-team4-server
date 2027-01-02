@@ -14,7 +14,7 @@ class StoneAssetUrls(
     private val properties: StoneAssetProperties,
     private val catalog: StoneAssetCatalog,
 ) {
-    fun of(stone: Stone): String? = of(stone.type, stone.assetNo)
+    fun of(stone: Stone): String? = stone.image?.let { of(it.type, it.number) }
 
     fun of(type: StoneType, assetNo: Int?): String? {
         if (assetNo == null || properties.baseUrl.isEmpty()) return null

@@ -1,9 +1,13 @@
 package com.moun.app.api.stone
 
 import com.moun.app.api.auth.service.AccessTokenIssuer
+import com.moun.app.api.stone.service.StoneAssetCatalog
 import com.moun.app.api.stone.service.StoneMissionService
+import com.moun.app.api.stone.service.catalogOf
+import com.moun.app.api.stone.service.foundationAsset
 import com.moun.app.api.stone.service.StoneQueryService
 import com.moun.app.domain.ReferenceTables
+import com.moun.app.domain.common.time.BusinessDay
 import com.moun.app.domain.mission.event.DailyMissionCompleted
 import com.moun.app.domain.stone.entity.StoneStatus
 import com.moun.app.domain.stone.entity.StoneType
@@ -19,6 +23,7 @@ import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.boot.testcontainers.context.ImportTestcontainers
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.bean.override.convention.TestBean
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
@@ -36,11 +41,20 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = ["stone.asset.base-url=https://assets.example"],
+)
 @ImportTestcontainers(MySqlTestContainer::class)
 class StoneApiTest {
+    @TestBean(methodName = "testCatalog")
+    private lateinit var catalog: StoneAssetCatalog
+
     @LocalServerPort
     private var port: Int = 0
+
+    @Autowired
+    lateinit var businessDay: BusinessDay
 
     @Autowired
     lateinit var tokens: AccessTokenIssuer
@@ -128,17 +142,20 @@ class StoneApiTest {
         assertEquals(1L, queries.countStacked(2L))
 
         val foundationDetail = call("GET", "/stones/$foundation", 200)["data"]
-        val foundationAssetNo = tower.single { it.id == foundation }.assetNo
-        assertEquals(
-            json.readTree("""{"date":"$day","content":"행복하기","assetNo":$foundationAssetNo,"assetUrl":null}"""),
-            foundationDetail,
-        )
+        assertEquals(day.toString(), foundationDetail["date"].asString())
+        assertEquals("행복하기", foundationDetail["content"].asString())
         val recorded = call("GET", "/stones/$first", 200)["data"]
-        val firstAssetNo = tower.single { it.id == first }.assetNo
-        assertEquals(
-            json.readTree("""{"date":"$day","name":"산책하기","record":"한 바퀴","assetNo":$firstAssetNo,"assetUrl":null}"""),
-            recorded,
-        )
+        assertEquals(day.toString(), recorded["date"].asString())
+        assertEquals("산책하기", recorded["name"].asString())
+        assertEquals("한 바퀴", recorded["record"].asString())
+        for ((id, detail) in listOf(foundation to foundationDetail, first to recorded)) {
+            val stone = tower.single { it.id == id }
+            assertEquals(stone.assetType?.name, detail["assetType"].asString())
+            assertEquals(stone.assetNo, detail["assetNo"].asInt())
+            assertEquals(stone.assetUrl, detail["assetUrl"].asString())
+            assertEquals(stone.heightMm, detail["heightMm"].asInt())
+            assertEquals(stone.horizontalOffsetPercent, detail["horizontalOffsetPercent"].asInt())
+        }
         val unrecorded = call("GET", "/stones/$second", 200)["data"]
         assertEquals(day.plusDays(1).toString(), unrecorded["date"].asString())
         assertEquals("산책하기", unrecorded["name"].asString())
@@ -146,19 +163,56 @@ class StoneApiTest {
     }
 
     @Test
-    fun `최근 미션돌끼리는 이미지 번호가 겹치지 않고 주춧돌은 일간의 번호를 받는다`() {
-        val granted = (1L..5L).map { grant(it, day.plusDays(it)) }
-        val stacked = call("POST", "/stones/${granted.first()}/stack", 200)["data"]
-        assertTrue(stacked.has("assetNo"))
-        assertTrue(stacked.has("assetUrl"))
-        assertTrue(stacked["assetUrl"].isNull)
+    fun `천간 이미지를 받은 미션돌을 동시에 쌓아도 이미지와 배치는 한 번만 정해진다`() {
+        val foundation = queries.listForWish(wish, owner).single()
+        val id = grant(1L, businessDay.today())
+        val received = missionStones.getByDailyMissionId(1L, owner)
+        assertEquals(StoneType.MISSION, received.type)
+        assertEquals(StoneType.FOUNDATION, received.assetType)
+        assertTrue(received.assetNo in 1..10)
+        assertTrue(received.assetNo != foundation.assetNo)
+        assertEquals("https://assets.example/stones/foundation/v1/${received.assetNo}.webp", received.assetUrl)
+        assertNull(received.heightMm)
+        assertNull(received.horizontalOffsetPercent)
+        val pending = call("GET", "/stones/$id", 200)["data"]
+        assertTrue(pending["heightMm"].isNull)
+        assertTrue(pending["horizontalOffsetPercent"].isNull)
 
-        val tower = queries.listForWish(wish, owner)
-        assertTrue(tower.single { it.type == StoneType.FOUNDATION }.assetNo in 1..10)
-        val missionAssets = tower.filter { it.type == StoneType.MISSION }.map { it.assetNo }
-        assertEquals(5, missionAssets.toSet().size)
-        assertTrue(missionAssets.all { it in 1..107 })
-        assertEquals(stacked["assetNo"].asInt(), tower.single { it.id == granted.first() }.assetNo)
+        val responses = List(2) {
+            client.sendAsync(request("POST", "/stones/$id/stack"), HttpResponse.BodyHandlers.ofString())
+        }.map { parse(it.get(20, TimeUnit.SECONDS), 200)["data"] }
+        assertEquals(responses.first(), responses.last())
+        val stacked = responses.first()
+        assertEquals("FOUNDATION", stacked["assetType"].asString())
+        assertEquals(received.assetUrl, stacked["assetUrl"].asString())
+        assertEquals(received.assetNo, stacked["assetNo"].asInt())
+        assertTrue(stacked["heightMm"].asInt() in 25..30)
+        assertTrue(kotlin.math.abs(stacked["horizontalOffsetPercent"].asInt()) in 1..8)
+        val home = call("GET", "/home", 200)["data"]
+        assertEquals(stacked, home["stackedStones"][1])
+        assertEquals(0, home["receivedStones"].size())
+    }
+
+    @Test
+    fun `지급할 때 쌓인 세 돌만 제외하고 네 번째부터는 다시 사용할 수 있다`() {
+        val images = mutableListOf(queries.listForWish(wish, owner).single().assetNo)
+        for (index in 1L..6L) {
+            val id = grant(index, day.plusDays(index))
+            val image = missionStones.getByDailyMissionId(index, owner).assetNo
+            assertTrue(image != null && image !in images.takeLast(3))
+            images.add(image)
+            call("POST", "/stones/$id/stack", 200)
+        }
+        assertEquals(images[0], images[4])
+    }
+
+    @Test
+    fun `OpenAPI에 돌 역할과 이미지 종류 및 배치 필드를 함께 공개한다`() {
+        val schemas = call("GET", "/v3/api-docs", 200, memberId = null)["components"]["schemas"]
+        val properties = schemas["StoneResponse"]["properties"]
+        for (field in listOf("type", "assetType", "assetNo", "assetUrl", "heightMm", "horizontalOffsetPercent")) {
+            assertTrue(properties.has(field), field)
+        }
     }
 
     private fun startWish(wishId: Long, memberId: Long) {
@@ -219,7 +273,11 @@ class StoneApiTest {
         return json.readTree(response.body())
     }
 
-    private companion object {
+    companion object {
+        // 4개만 활성화해 네 번째 이후에는 직전 3개를 제외한 후보가 정확히 하나 남는다.
+        @JvmStatic
+        fun testCatalog() = catalogOf((1..4).map { foundationAsset(it, "GAP") } + foundationAsset(11, "EUL"))
+
         const val owner = 1L
         const val wish = 1L
         val day = LocalDate.of(2026, 12, 11)

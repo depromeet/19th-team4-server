@@ -34,6 +34,7 @@ class WishStartedListener(
                 assetNo = assetPicker.pick(event.dayStem),
                 date = event.date,
                 placedAt = placedAt,
+                dayStem = event.dayStem,
             ),
         )
     }

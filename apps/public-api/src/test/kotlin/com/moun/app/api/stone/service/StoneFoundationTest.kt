@@ -66,6 +66,10 @@ class StoneFoundationTest {
         assertEquals(date, foundation.stoneDate)
 
         val stone = stones.findById(foundation.id).orElseThrow()
+        assertEquals("EUL", stone.dayStem)
+        assertEquals(StoneType.FOUNDATION, foundation.assetType)
+        assertEquals(0, foundation.horizontalOffsetPercent)
+        assertTrue(foundation.heightMm in 25..30)
         assertNull(stone.dailyMissionId)
         assertEquals(stone.grantedAt, stone.stackedAt)
         val error = assertFailsWith<DomainException> { stoneService.getFoundation(event.wishId, other.id) }
